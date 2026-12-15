@@ -22,7 +22,9 @@ dependencies:
   platform_ui:
     path: ../../platform/ui
   material_ui: {{{v.material_ui}}}
+{{#hasRoute}}
   go_router: {{{v.go_router}}}
+{{/hasRoute}}
   # gen-l10n output (lib/src/feature/gen/language) imports both.
   flutter_localizations:
     sdk: flutter
@@ -40,8 +42,10 @@ dev_dependencies:
 {{#isBloc}}
   freezed: {{{v.freezed}}}
 {{/isBloc}}
-{{#hasUi}}
+{{#hasRoute}}
   go_router_builder: {{{v.go_router_builder}}}
+{{/hasRoute}}
+{{#hasUi}}
 
 flutter:
   generate: true

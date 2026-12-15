@@ -199,6 +199,7 @@ Map<String, String> renderModule(String root, ModuleRequest request) {
     'flutterConstraint': env.flutter,
     'v': _catalog(root),
     'hasUi': request.hasUi,
+    'hasRoute': request.route != RouteKind.none,
     'isProvider': request.sm == StateManagement.provider,
     'isBloc': request.sm == StateManagement.bloc,
     'isNone': request.sm == StateManagement.none,

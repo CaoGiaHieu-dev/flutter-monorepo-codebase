@@ -528,3 +528,32 @@ fields, `UserModel` gained one, `AuthRepositoryImpl` changed its constructor, a 
 
 Codegen is **required** after step 2a: deleting two packages changes
 `apps/mobile/lib/di/injection.config.dart`, which is gitignored and therefore not in this commit.
+
+---
+
+## 7. The 12-package restructure (2026-12)
+
+The owner found the template too messy: too many tiny packages, and settings interfaces that were
+hard to use and not explicit. Five commits (`3355a39`, `c35bd2b`, `4f46805`, `75d1e27`, `eba87d9`)
+made the code simpler; the documentation was rewritten after them. Everything above this section
+describes the layout before it.
+
+| Before | After |
+|:--|:--|
+| 29 workspace packages: a `feature_`, `domain_`, `data_` and `<id>_api` package per module, and fourteen `platform/` packages in six groups | 12 packages: five `platform/` packages (`platform_core`, `platform_infra`, `platform_notifications`, `platform_ui`, `platform_shell`) and seven modules, one package each |
+| A module's layers were four packages under `modules/<id>/{api,domain,data,feature}` | The layers are folders: `modules/<id>/lib/src/{api,domain,data,feature}`; the public API is the hand-written `modules/<id>/lib/<id>.dart` |
+| An app was declared in `app_manifest.yaml` (platforms, capabilities, DI groups, modules) and the composer generated `injection.dart`, the app's dependencies, the root `workspace:` list and the app README report | An app is typed Dart: `const AppProfile` in `lib/app/app_profile.dart`, `const ShellHooks` in `lib/app/app_hooks.dart`, and a hand-written `lib/di/injection.dart` |
+| The composer had `sync`, `verify`, `describe`, `list`, `reconcile`, `bootstrap`, `new`, `runners` | The composer has `new`, `runners` and `matrix`; CI Gate 0 (`composer verify`) is gone |
+| Capabilities (`provided` / `absent` plus a reason) and the shell contract catalog | An optional contract an app does not provide is simply not registered; the shell falls back through `getItOrNull` (RULE-12). RULE-81 is retired |
+| The module generator took numeric types (`generate.dart 1 <name> "" <SM> <route>`) and a `--group` | `generate.dart <name> [--sm provider\|bloc\|none] [--route stack\|tab\|none] [--no-ui] [--apps a,b] [--no-build]` |
+| `remove_sample <bundle>` read a sample manifest of bundles | `remove_sample <module>... [--apply]` reads `modules/`, and refuses a module another one depends on |
+| `arch_check` had R9 (pure-Dart kernel) and R16 (shell catalog) over a six-group layout | R9 and R16 are retired; R1–R3, R8, R10 and R11 read the five-group, one-package-per-module layout |
+| Pins were a list in the manifest | `AppProfile.sslPinning` makes pinning a per-flavor decision, checked at boot (RULE-48) |
+
+What did not change: the RULE-IDs (RULE-07 and RULE-81 stay in the registry, marked retired), the
+Provider and BLoC bases, GetIt / injectable, go_router, and the six platforms with their boot test
+(RULE-83).
+
+The old documents named many paths that no longer exist (the four layer folders of a module, the
+old platform group folders, the manifest). Those are historical references in this file; each one
+is listed in `tools/docs_check/allowlist.txt` with the reason, instead of editing the text above.

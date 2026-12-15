@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-import '../composer/src/catalog.dart';
 import '../shared/contract_scan.dart';
 import '../unused_checker/monorepo_helper.dart';
 import '../unused_checker/output_formatter.dart';
@@ -22,118 +21,83 @@ import 'source_rules.dart';
 ///
 /// Exit code 0 = clean, 1 = at least one blocking violation.
 
-// ---------------------------------------------------------------------------
-// Approved exceptions — the ONLY upward edges allowed out of `core/*`.
-// Printed on every run so they stay visible instead of rotting in a comment.
-// Adding one here without updating the registry (RULE-01) is itself a violation.
-// ---------------------------------------------------------------------------
-const _approvedUpwardEdges = <String, String>{
-  'provider_state_management -> domain_core':
-      'Needs Result<T> and AppFailure for executeOperation / '
-      'OperationConfig.',
-  'platform_kernel -> domain_core':
-      'ErrorHandler produces AppFailure, which lives in domain_core. '
-      'Core -> Domain is the correct Clean Architecture direction.',
-  'bloc_state_management -> domain_core':
-      'BlocViewState.error carries AppFailure directly.',
-  'data_core -> domain_core':
-      'BaseRepository returns Result<T> and AppFailure, which live in '
-      'domain_core. Data -> Domain is the correct Clean Architecture '
-      'direction, and both packages are platform layers.',
-};
-
 /// The one file in an app that is allowed to name the modules it composes,
-/// relative to the app: the composition root `composer sync` generates.
-///
-/// Compared as an exact path — a file merely *named* `injection.dart` somewhere
-/// else under `lib/` is not the root. Injectable generates
+/// relative to the app. Compared as an exact path; injectable generates
 /// `injection.config.dart` beside it, which [isGeneratedSource] skips.
 const _compositionRoot = 'lib/di/injection.dart';
 
-/// Where each workspace package sits, by package name: its [_layerOf] and its
-/// [_moduleOf]. Filled in by [main] before any rule runs.
-///
-/// Every classification of an edge's *target* goes through these — never
-/// through the target's name. A hosted package called `feature_discovery` or
-/// `data_table_2` is not one of ours, and a workspace package named wrongly is
-/// still judged by the folder it lives in.
-final Map<String, String> _layers = <String, String>{};
-final Map<String, String?> _modules = <String, String?>{};
+/// The layers of a module, by folder: `modules/<m>/lib/src/<layer>/`.
+const _moduleLayers = {'api', 'domain', 'data', 'feature'};
 
-/// The layers that live under `modules/` — the module side of the ring.
-const _moduleLayers = {'domain', 'data', 'features', 'api', 'module'};
-
-/// Whether [packageName] is a workspace package that lives under `modules/`
-/// (a module's domain, data, feature, API or custom package) — R10's "a
-/// package an app must not import". `domain_core` and `data_core` are layer
-/// foundations under `platform/` that every app may depend on directly; a
-/// hosted package, whatever its name, is not a module package.
-bool _isModulePackage(String packageName) =>
-    _moduleLayers.contains(_layers[packageName]);
-
-/// Every module API package in the workspace: the package in `modules/<m>/api`.
-///
-/// By location, because the suffix alone is not a reliable signal for an
-/// import target — pub.dev is full of `*_api` packages — while a workspace
-/// package under `modules/<m>/api` is one of ours. Filled in by [main] before
-/// any rule runs.
-final Set<String> _apiPackages = <String>{};
-
-/// The platform groups, by folder: `platform/<group>/<package>`.
-const _platformGroups = {
-  'foundation',
-  'layers',
-  'infra',
-  'ui',
-  'state',
-  'shell',
-};
-
-/// R11: which groups each platform group may depend on (`dependencies:`).
-///
-/// `layers` is split by folder because its two members sit at opposite ends
-/// of the DAG: `layers/domain` (`domain_core`) is the leaf everything may
-/// reach, `layers/data` (`data_core`, and any other `platform/layers/*`)
-/// builds on the foundation. `shell` composes everything, so it may reach
-/// every group; nothing else may reach `shell`.
+/// The platform packages, by folder `platform/<group>`, and R11: which
+/// groups each may depend on (`dependencies:`). `core` is the leaf; `shell`
+/// composes everything and nothing may reach it.
 const _allowedGroupEdges = <String, Set<String>>{
-  'layers/domain': {},
-  'foundation': {'foundation', 'layers/domain'},
-  'layers': {'foundation', 'layers/domain'},
-  'infra': {'foundation', 'layers/domain', 'layers'},
-  'ui': {'foundation', 'ui'},
-  'state': {'foundation', 'layers/domain', 'layers', 'ui'},
-  'shell': {
-    'foundation',
-    'layers/domain',
-    'layers',
-    'infra',
-    'ui',
-    'state',
-    'shell',
-  },
+  'core': {},
+  'infra': {'core'},
+  'notifications': {'core', 'infra'},
+  'ui': {'core', 'infra'},
+  'shell': {'core', 'infra', 'notifications', 'ui'},
 };
 
-/// The R11 group of a package under `platform/`, derived from its **path**:
-/// `platform/<group>/<package>` → `<group>`, with `platform/layers/domain`
-/// reported as `layers/domain`. Returns null outside `platform/`, and
-/// `invalid` for a package not sitting exactly one folder deep in a known
-/// group — R11 reports that as well, so a package cannot opt out of the
-/// direction check by living somewhere unexpected.
-///
-/// The one rule that reads the path rather than the name: the group is
-/// recorded *only* by the folder (package names never mention it).
-String? _platformGroupOf(MonorepoPackage pkg, String root) {
-  final rel = p.posix.relative(pkg.rootPath, from: root);
+/// Where a workspace package sits, from its folder: `platform/<group>` ->
+/// `platform`, `modules/<m>` -> `module`, `apps/<id>` -> `app`, else `other`.
+/// Filled in by [main] before any rule runs, by package name.
+final Map<String, ({String kind, String? group})> _where = {};
+
+({String kind, String? group}) _placeOf(MonorepoPackage pkg, String root) {
+  final segments = p.posix.split(
+    p.posix.relative(pkg.rootPath.replaceAll(r'\', '/'), from: root),
+  );
+  if (segments.length == 2) {
+    switch (segments.first) {
+      case 'platform':
+        return (kind: 'platform', group: segments[1]);
+      case 'modules':
+        return (kind: 'module', group: segments[1]);
+      case 'apps':
+        return (kind: 'app', group: segments[1]);
+    }
+  }
+  return (kind: 'other', group: null);
+}
+
+bool _isModule(String? package) => _where[package]?.kind == 'module';
+
+/// The layer of a file inside a module (`feature` for
+/// `modules/auth/lib/src/feature/x.dart`), `public` for the module's own
+/// `lib/<id>.dart` and `lib/di/`, or null outside `lib/`.
+String? _moduleLayerOf(String file, String packageRoot) {
+  final rel = p.posix.relative(file, from: packageRoot);
   final segments = p.posix.split(rel);
-  if (segments.isEmpty || segments.first != 'platform') return null;
-  if (segments.length != 3 || !_platformGroups.contains(segments[1])) {
-    return 'invalid';
+  if (segments.first != 'lib') return null;
+  if (segments.length >= 4 &&
+      segments[1] == 'src' &&
+      _moduleLayers.contains(segments[2])) {
+    return segments[2];
   }
-  if (segments[1] == 'layers') {
-    return segments[2] == 'domain' ? 'layers/domain' : 'layers';
+  return 'public';
+}
+
+/// The domain files of a package: `lib/src/domain/**`, plus `lib/domain.dart`
+/// (`platform_core`'s pure-Dart entry point).
+bool _isDomainFile(String file, String packageRoot) {
+  final rel = p.posix.relative(file, from: packageRoot);
+  return rel.startsWith('lib/src/domain/') || rel == 'lib/domain.dart';
+}
+
+/// The repo-relative path a directive of [file] reaches inside its own
+/// package (a relative import, or `package:<self>/…`), or null when it
+/// reaches another package or a `dart:` library.
+String? _ownTarget(DirectiveUri ref, String file, MonorepoPackage pkg) {
+  final uri = ref.uri;
+  if (uri.startsWith('dart:')) return null;
+  if (uri.startsWith('package:')) {
+    final prefix = 'package:${pkg.name}/';
+    if (!uri.startsWith(prefix)) return null;
+    return p.posix.join(pkg.rootPath, 'lib', uri.substring(prefix.length));
   }
-  return segments[1];
+  return p.posix.normalize(p.posix.join(p.posix.dirname(file), uri));
 }
 
 /// Transport and persistence libraries: a layer that must stay free of them
@@ -206,58 +170,6 @@ String? _pureDartProblem(String dep, _FlutterClosure flutter) {
   }
   return null;
 }
-
-/// Why a domain package ([pkg]: `modules/<m>/domain`, or `domain_core`) may
-/// not depend on [dep] — null when it may. RULE-03: pure Dart, no transport,
-/// and no workspace package outside the domain layer. The only workspace edges
-/// a domain may have are `domain_core` and a `domain_*` of its **own** module:
-/// another module's domain (or API) would chain that module's removal to this
-/// one, and the platform and the outer rings are refused outright.
-///
-/// Judged by where [dep] lives in the workspace, never by its name: a hosted
-/// package called `core_extension` is a pub.dev package like any other, and
-/// goes through the transport / Flutter lists.
-String? _domainDependencyProblem(
-  MonorepoPackage pkg,
-  String dep,
-  Map<String, MonorepoPackage> packages,
-  String root,
-  _FlutterClosure flutter,
-) {
-  if (dep == pkg.name) return null;
-  final target = packages[dep];
-  if (target == null) return _pureDartProblem(dep, flutter);
-  final layer = _layers[dep];
-  switch (layer) {
-    case 'domain':
-      final same = _modules[dep] != null && _modules[dep] == _modules[pkg.name];
-      if (!same) return 'another module\'s domain package';
-    case 'core':
-      if (_platformGroupOf(target, root) != 'layers/domain') {
-        return 'a platform package';
-      }
-    case 'api':
-      return 'a module API package';
-    case 'data' || 'features' || 'module':
-      return 'a module package outside the domain layer';
-    case 'app':
-      return 'an app';
-    default:
-      return 'a workspace package outside the domain layer';
-  }
-  return _pureDartProblem(dep, flutter);
-}
-
-/// The pure-Dart tier: packages that must run on a Dart VM, with no Flutter
-/// binding anywhere in their dependency closure.
-///
-/// `platform_kernel` is the foundation every other package may depend on, so
-/// its dependency list becomes everyone's — the reason it is held to a harder
-/// line than `core_*`.
-///
-/// `modules/*/domain` and `domain_core` are covered by R2 instead, which holds
-/// them to the same transport and Flutter lists.
-bool _isPureDartTier(String packageName) => packageName == 'platform_kernel';
 
 /// Which packages drag Flutter in, by what they declare rather than by name.
 ///
@@ -366,96 +278,13 @@ final _publicStaticConst = RegExp(
   multiLine: true,
 );
 
-/// How one package reaches another (or a `dart:` library).
-enum _UseKind {
-  /// An `import` / `export` in lib/.
-  import('imports', ships: true, isImport: true),
-
-  /// A `dependencies:` entry.
-  declared('declares', ships: true, isImport: false),
-
-  /// A `dev_dependencies:` entry.
-  dev('declares under `dev_dependencies:`', ships: false, isImport: false),
-
-  /// An `import` / `export` in test/ or integration_test/.
-  testImport('imports from a test', ships: false, isImport: true);
-
-  const _UseKind(this.verb, {required this.ships, required this.isImport});
-
-  /// What the violation says the package does.
-  final String verb;
-
-  /// Whether it reaches a consumer (lib/ and `dependencies:`), as opposed to a
-  /// test or a dev dependency.
-  final bool ships;
-  final bool isImport;
-}
-
-/// One edge out of a package: to a `package:` target, or to a `dart:` library.
-class _Use {
-  const _Use(this.package, this.dartLibrary, this.location, this.kind);
-
-  /// The package it reaches, or null for a `dart:` import.
-  final String? package;
-
-  /// The `dart:` library (`ui`), or null for a package.
-  final String? dartLibrary;
-
-  /// `path:line`, or the pubspec for a declared dependency.
-  final String location;
-  final _UseKind kind;
-}
-
-/// Every file is lexed once and kept: R1–R10 each read the same directives.
+/// Every file is lexed once and kept: the rules each read the same directives.
 final Map<String, DartSource> _scanCache = <String, DartSource>{};
 
 DartSource _scanFile(String file) => _scanCache.putIfAbsent(
   file,
   () => DartSource.scan(File(file).readAsStringSync()),
 );
-
-/// The architectural layer a package belongs to, derived from its **folder**.
-///
-/// - an app: recognised by the marker `composer` uses — an `app_manifest.yaml`
-///   beside its pubspec — because app packages are named for the product
-///   (`app`, `admin_app`), not for a layer;
-/// - anything under `platform/` (or stray, directly under it) is `core`,
-///   whatever its name: `data_core` and `domain_core` carry a layer prefix but
-///   are platform packages;
-/// - `modules/<module>/{domain,data,feature,api}` is `domain`, `data`,
-///   `features`, `api`; any other folder under `modules/` is `module` (a custom
-///   package: removable with its module, held to no layer rule but R10, R1 and
-///   the cross-module line);
-/// - a package outside all of those falls back to its name prefix, so a stray
-///   `feature_x` is still judged as a feature.
-///
-/// Not the name first: a mis-named package (`zed_domain` in
-/// `modules/zed/domain`) used to be classified `core` and escape R2, R3 and R10
-/// altogether. R3 now also checks the name against the folder, so the two cannot
-/// drift apart.
-String _layerOf(MonorepoPackage pkg, String root) {
-  final name = pkg.name;
-  if (File(p.join(pkg.rootPath, 'app_manifest.yaml')).existsSync()) {
-    return 'app';
-  }
-  if (_platformGroupOf(pkg, root) != null) return 'core';
-  final segments = _segmentsBelow(pkg, root);
-  if (segments.first == 'modules') {
-    return switch (segments.length > 2 ? segments[2] : null) {
-      'domain' => 'domain',
-      'data' => 'data',
-      'feature' => 'features',
-      'api' => 'api',
-      _ => 'module',
-    };
-  }
-  if (name.startsWith('domain_')) return 'domain';
-  if (name.startsWith('data_')) return 'data';
-  if (name.startsWith('feature_')) return 'features';
-  if (name == 'core_tools') return 'tools';
-  // platform_kernel, core_*, *_state_management: the infrastructure ring.
-  return 'core';
-}
 
 /// Every `.dart` file under `<packageRoot>/<dir>` (`test`, say), POSIX paths.
 /// Empty when the folder does not exist.
@@ -489,255 +318,20 @@ List<String> _appDartFiles(String appRoot) {
   return out;
 }
 
-/// The path segments of [pkg] relative to the repository [root] — never the
-/// absolute path, which holds whatever directories the checkout happens to
-/// live in (`~/modules/app`, `/srv/gen/ci`).
-List<String> _segmentsBelow(MonorepoPackage pkg, String root) {
-  final rel = p.posix.relative(pkg.rootPath.replaceAll(r'\', '/'), from: root);
-  final segments = p.posix.split(rel);
-  return segments.isEmpty ? const ['.'] : segments;
-}
-
-/// The module a package belongs to — `auth` for `modules/auth/data` — or
-/// `null` for a package outside `modules/`.
-///
-/// Everything under `modules/` is removable, and a module is removed whole:
-/// `remove_sample.dart auth` takes its domain, data and feature packages
-/// together. So the module, not the single package, is what owns a contract.
-/// Read from the path relative to [root]: the *first* segment must be
-/// `modules`, so a checkout that sits under some other `modules/` directory
-/// does not turn every package into a module package.
-String? _moduleOf(MonorepoPackage pkg, String root) {
-  final segments = _segmentsBelow(pkg, root);
-  return segments.first == 'modules' && segments.length >= 2
-      ? segments[1]
-      : null;
-}
-
-/// R3: the name a package under `modules/<module>/<folder>` must carry, or
-/// null when the folder is not one of the four layer folders. Names are how
-/// the generators, composer and humans find a module's packages; a folder and
-/// a name that disagree used to leave the package outside every layer rule.
-String? _expectedModuleName(MonorepoPackage pkg, String root) {
-  final segments = _segmentsBelow(pkg, root);
-  if (segments.first != 'modules' || segments.length != 3) return null;
-  final module = segments[1];
-  return switch (segments[2]) {
-    'domain' => 'domain_$module',
-    'data' => 'data_$module',
-    'feature' => 'feature_$module',
-    'api' => '${module}_api',
-    _ => null,
+/// Every type declared in the hand-written Dart under [dir].
+Set<String> _typesDeclaredUnder(String dir) {
+  final folder = Directory(dir);
+  if (!folder.existsSync()) return const {};
+  return {
+    for (final e in folder.listSync(recursive: true))
+      if (e is File &&
+          e.path.endsWith('.dart') &&
+          !hasGeneratedName(p.basename(e.path)))
+        for (final m in typeDeclaration.allMatches(
+          DartSource.scan(e.readAsStringSync()).code,
+        ))
+          m.group(1)!,
   };
-}
-
-/// R1: whether a platform package may not reach [target] at all — [target] is
-/// a **workspace** package on the module side of the ring (anything living
-/// under `modules/`), or one of the layer foundations under `platform/layers/`
-/// (`domain_core`, `data_core`), where the approved-edge list decides.
-///
-/// A name never decides: `feature_discovery` from pub.dev is not upward of
-/// anything. A hosted or SDK package is not in [packages].
-bool _isUpwardOfPlatform(
-  String target,
-  Map<String, MonorepoPackage> packages,
-  String root,
-) {
-  final pkg = packages[target];
-  if (pkg == null) return false;
-  return _moduleLayers.contains(_layers[target]) ||
-      (_platformGroupOf(pkg, root) ?? '').startsWith('layers');
-}
-
-/// Whether [target] is a workspace package on the module side of the ring —
-/// what a platform package's tests and dev dependencies may not reach either,
-/// and for which no approved edge exists.
-bool _isModuleRing(String target) => _moduleLayers.contains(_layers[target]);
-
-/// R3: why [pkg] (a feature or a data package) may not depend on [dep], or
-/// null when it may. Returns the noun phrase and the way out.
-///
-/// `Feature -> Domain <- Data`, and a module is a closed unit: a feature never
-/// reaches another feature or any data package, a data package never reaches a
-/// feature, and neither reaches **another module's** data, domain, API or
-/// custom package. The one open door is a feature using another module's
-/// `<id>_api` — the public surface made for exactly that.
-///
-/// [dep] is judged by where it lives in the workspace; a hosted package is
-/// never a module package, whatever its name.
-(String what, String hint)? _moduleLayerProblem(
-  MonorepoPackage pkg,
-  String layer,
-  String dep,
-  Map<String, MonorepoPackage> packages,
-) {
-  if (dep == pkg.name) return null;
-  if (!packages.containsKey(dep)) return null;
-  final targetLayer = _layers[dep];
-  final same = _modules[dep] != null && _modules[dep] == _modules[pkg.name];
-  const otherModule =
-      'Reach another module through its `<id>_api` package (features only) '
-      'or a product-neutral contract in core_di.';
-  if (layer == 'features') {
-    if (targetLayer == 'features') {
-      return (
-        'another feature',
-        'Depend on that module\'s API package (`modules/<id>/api`, '
-            '`<id>_api`) or a core_di contract instead.',
-      );
-    }
-    if (targetLayer == 'data') {
-      return ('data package', 'Features depend on domain, never on data.');
-    }
-    if (!same && (targetLayer == 'domain' || targetLayer == 'module')) {
-      return (
-        'another module\'s ${targetLayer == 'domain' ? 'domain' : 'custom'} '
-            'package',
-        otherModule,
-      );
-    }
-  }
-  if (layer == 'data') {
-    if (targetLayer == 'features') {
-      return (
-        'feature',
-        'Data implements domain contracts; it never reaches the UI layer.',
-      );
-    }
-    if (!same && targetLayer == 'data') {
-      return (
-        'another module\'s data package',
-        'A module\'s data stays private to it: go through its domain '
-            'contract or its `<id>_api` package.',
-      );
-    }
-    if (!same &&
-        (targetLayer == 'domain' ||
-            targetLayer == 'api' ||
-            targetLayer == 'module')) {
-      return (
-        'another module\'s ${switch (targetLayer) {
-          'domain' => 'domain',
-          'api' => 'API',
-          _ => 'custom',
-        }} package',
-        'A data package serves its own module only; another module\'s API '
-            'is for features. Expose what is needed through a core_di '
-            'contract.',
-      );
-    }
-  }
-  return null;
-}
-
-/// R16: the shell catalog (`SHELL_CONTRACTS` in `platform_app_shell`) names
-/// every contract the shell looks up optionally.
-///
-/// An app declares, per catalog row, that it provides the contract or does
-/// without it and why (`capabilities:`, RULE-81). That only holds if the
-/// catalog is complete, so the rule goes the other way round: a `platform/`
-/// package that resolves a `core_di` or module-API contract with
-/// `getItOrNull<X>` / `getAllOrEmpty<X>` — and X is implemented only inside a
-/// module, so it vanishes with that module, or by nobody at all, so an app
-/// has to bring it — needs a `ShellContract<X>` row. And every row must name a
-/// type some package declares, so a rename cannot leave a row nothing
-/// satisfies.
-///
-/// Skipped in a workspace with no `platform_app_shell` or no catalog file.
-List<Violation> _catalogViolations(
-  String root,
-  Map<String, MonorepoPackage> packages,
-  Set<String> contractTypes,
-  Map<String, Set<String>> removableContracts,
-) {
-  final shell = packages['platform_app_shell'];
-  if (shell == null) return const [];
-  final catalogFile = p.posix.join(shell.rootPath, kCatalogFile);
-  if (!File(catalogFile).existsSync()) return const [];
-  final catalogRel = p.posix.relative(catalogFile, from: root);
-
-  final ShellCatalog catalog;
-  try {
-    catalog = parseCatalogSource(File(catalogFile).readAsStringSync());
-  } on FormatException catch (e) {
-    return [
-      Violation(
-        'R16',
-        catalogRel,
-        'the shell contract catalog cannot be read: ${e.message}',
-      ),
-    ];
-  }
-
-  final out = <Violation>[];
-  final catalogued = {for (final row in catalog.entries) row.type};
-
-  final declared = <String>{
-    for (final pkg in packages.values) ...typesDeclaredIn(pkg.rootPath),
-  };
-  for (final row in catalog.entries) {
-    if (declared.contains(row.type)) continue;
-    out.add(
-      Violation(
-        'R16',
-        catalogRel,
-        '`ShellContract<${row.type}>` (`${row.id}`) names a type no package '
-            'declares. A renamed or deleted contract left its row behind: '
-            'rename the row, or delete it and the `capabilities:` entry that '
-            'declares it in each app_manifest.yaml.',
-      ),
-    );
-  }
-
-  for (final pkg in packages.values) {
-    final group = _platformGroupOf(pkg, root);
-    if (group == null || group == 'invalid') continue;
-    for (final file in dartFilesUnderLib(pkg.rootPath)) {
-      if (isGeneratedSource(file, packageRoot: pkg.rootPath)) continue;
-      for (final lookup in optionalLookupsIn(File(file).readAsStringSync())) {
-        final type = lookup.type;
-        if (!contractTypes.contains(type) || catalogued.contains(type)) {
-          continue;
-        }
-        final owners = removableContracts[type];
-        out.add(
-          Violation(
-            'R16',
-            '${p.posix.relative(file, from: root)}:${lookup.line}',
-            'the shell resolves `$type` optionally but `SHELL_CONTRACTS` has '
-                'no row for it. ${owners == null ? 'No package registers it, so an app brings it' : 'It is implemented only in modules/${owners.join(', modules/')}'}'
-                ' — add `ShellContract<$type>(...)` to $catalogRel so each '
-                'app declares it under `capabilities:` (RULE-81), or resolve '
-                'it somewhere that is not the shell.',
-          ),
-        );
-      }
-    }
-  }
-  return out;
-}
-
-/// Why an API package may not depend on [target], or null when it may.
-///
-/// Allowed: anything outside the workspace (Flutter, pub packages) and the
-/// `platform/foundation/` group. Refused: every other platform package and
-/// every module package — the owning module's domain/data/feature included,
-/// and any other module's API.
-String? _apiDependencyProblem(
-  String target,
-  Map<String, MonorepoPackage> packages,
-  String root,
-) {
-  final pkg = packages[target];
-  if (pkg == null) return null; // Flutter SDK / pub package
-  if (_isModuleRing(target)) {
-    return _apiPackages.contains(target)
-        ? 'another module\'s API'
-        : 'a module package';
-  }
-  final group = _platformGroupOf(pkg, root);
-  if (group == 'foundation') return null;
-  return group == null ? 'a workspace package' : 'platform/$group';
 }
 
 void main(List<String> args) {
@@ -770,66 +364,36 @@ void main(List<String> args) {
   }
 
   for (final pkg in packages.values) {
-    final layer = _layerOf(pkg, root);
-    _layers[pkg.name] = layer;
-    _modules[pkg.name] = _moduleOf(pkg, root);
-    if (layer == 'api') _apiPackages.add(pkg.name);
+    _where[pkg.name] = _placeOf(pkg, root);
   }
-
-  OutputFormatter.printInfo(
-    'Approved upward exceptions out of core/* '
-    '(${_approvedUpwardEdges.length}):',
-  );
-  for (final entry in _approvedUpwardEdges.entries) {
-    stdout.writeln('    • ${entry.key}');
-    stdout.writeln('        ${entry.value}');
-  }
-  stdout.writeln('');
 
   final blocking = <Violation>[];
   final warnings = <Violation>[];
 
-  // R8 needs a repo-wide view before the per-package pass: which `core_di`
-  // contracts are implemented *only* inside a module, and therefore vanish
-  // when that module is removed.
-  // No `firstOrNull` here: it is a `package:collection` extension and this
-  // tool deliberately depends only on `dart:io` and `package:path`.
-  MonorepoPackage? coreDi;
-  for (final pkg in packages.values) {
-    if (pkg.name == 'core_di') {
-      coreDi = pkg;
-      break;
-    }
-  }
-  // The contracts R8 governs: every type `core_di` declares, and every type a
-  // module API package (`<module>_api`) declares — `AuthNavigator` is as
-  // removable as a `core_di` contract only `feature_auth` implements.
+  // R8 needs a repo-wide view before the per-package pass: which contracts
+  // are implemented *only* inside a module, and therefore vanish when that
+  // module is removed. The contracts: every type `platform_core` declares
+  // under `lib/src/contracts/`, and every type a module's `lib/src/api/`
+  // declares — `AuthNavigator` is as removable as a platform contract only
+  // the auth module implements.
   final contractTypes = <String>{
-    if (coreDi != null) ...typesDeclaredIn(coreDi.rootPath),
     for (final pkg in packages.values)
-      if (_apiPackages.contains(pkg.name)) ...typesDeclaredIn(pkg.rootPath),
+      if (pkg.name == 'platform_core')
+        ..._typesDeclaredUnder(p.posix.join(pkg.rootPath, 'lib/src/contracts'))
+      else if (_isModule(pkg.name))
+        ..._typesDeclaredUnder(p.posix.join(pkg.rootPath, 'lib/src/api')),
   };
   final removableContracts = ownersImplementing([
     for (final pkg in packages.values)
-      ScanUnit(_modules[pkg.name], pkg.rootPath),
+      ScanUnit(_isModule(pkg.name) ? pkg.name : null, pkg.rootPath),
   ], contractTypes);
-
-  // R16 reads the same contracts: a shell lookup that is not in the catalog is
-  // a contract no app is asked to decide about.
-  blocking.addAll(
-    _catalogViolations(root, packages, contractTypes, removableContracts),
-  );
 
   final flutter = _FlutterClosure(root, packages);
 
   for (final pkg in packages.values) {
-    final layer = _layers[pkg.name]!;
-    // A domain package is recognised by where it lives — modules/<m>/domain,
-    // or platform/layers/domain (`domain_core`, classified `core`): RULE-03
-    // holds both.
-    final isDomain =
-        layer == 'domain' || _platformGroupOf(pkg, root) == 'layers/domain';
-    final module = _modules[pkg.name];
+    final place = _where[pkg.name]!;
+    final layer = place.kind;
+    final module = layer == 'module' ? pkg.name : null;
     final allLib = dartFilesUnderLib(pkg.rootPath);
     final files = [
       for (final f in allLib)
@@ -844,224 +408,166 @@ void main(List<String> args) {
       p.posix.join(pkg.rootPath, 'pubspec.yaml'),
       from: root,
     );
+    String at(String file, DirectiveUri ref) =>
+        '${p.posix.relative(file, from: root)}:${ref.line}';
 
-    // Every way this package reaches another: an import in lib/, a declared
-    // dependency, a dev dependency, an import in test/ or integration_test/.
-    // Parsed from YAML by MonorepoHelper — a hand-rolled line scanner
-    // silently drops entries after a blank line inside the block.
-    final uses = <_Use>[
-      for (final file in files)
-        for (final ref in _scanFile(file).importedUris)
-          _Use(
-            ref.package,
-            ref.dartLibrary,
-            '${p.posix.relative(file, from: root)}:${ref.line}',
-            _UseKind.import,
+    // --- R1: platform never reaches a module ------------------------------
+    // By import (lib/, test/), by `dependencies:` and by
+    // `dev_dependencies:`: a dev dependency on a module makes the platform
+    // package as unextractable, and the module as unremovable, as a real one.
+    if (layer == 'platform') {
+      for (final dep in [...pkg.dependencies, ...pkg.devDependencies]) {
+        if (!_isModule(dep)) continue;
+        blocking.add(
+          Violation(
+            'R1',
+            pubspecRel,
+            'platform package `${pkg.name}` depends on module `$dep`. '
+                'Platform must not depend on a module (RULE-01).',
           ),
-      for (final dep in pkg.dependencies)
-        _Use(dep, null, pubspecRel, _UseKind.declared),
-      for (final dep in pkg.devDependencies)
-        _Use(dep, null, pubspecRel, _UseKind.dev),
-      for (final file in testFiles)
-        for (final ref in _scanFile(file).importedUris)
-          _Use(
-            ref.package,
-            ref.dartLibrary,
-            '${p.posix.relative(file, from: root)}:${ref.line}',
-            _UseKind.testImport,
-          ),
-    ];
-
-    // --- R1 / R2 / R3 / R9: forbidden edges --------------------------------
-    // By import, by `dependencies:`, and — for the module ring — by
-    // `dev_dependencies:` and by what test/ and integration_test/ import.
-    // RULE-01 and RULE-04 say "imports or declares", and a dev dependency on a
-    // module makes the platform or feature package as unextractable, and the
-    // module as unremovable, as a real one.
-    for (final u in uses) {
-      final target = u.package;
-      if (target == pkg.name) continue;
-
-      if (layer == 'core' && target != null) {
-        final edge = '${pkg.name} -> $target';
-        final bool bad;
-        if (u.kind.ships) {
-          bad =
-              _isUpwardOfPlatform(target, packages, root) &&
-              !_approvedUpwardEdges.containsKey(edge);
-        } else {
-          // Tests and dev dependencies never ship, so a platform -> platform
-          // edge is R11's business and exempt; a module is not.
-          bad = _isModuleRing(target);
-        }
-        if (bad) {
+        );
+      }
+      for (final file in [...files, ...testFiles]) {
+        for (final ref in _scanFile(file).importedUris) {
+          if (!_isModule(ref.package)) continue;
           blocking.add(
             Violation(
               'R1',
-              u.location,
-              u.kind.isImport
-                  ? 'core package `${pkg.name}` ${u.kind.verb} `$target`. '
-                        'Core must not depend on an outer ring.'
-                  : 'core package `${pkg.name}` ${u.kind.verb} `$target`. '
-                        '${u.kind.ships ? 'Add it to _approvedUpwardEdges and RULE-01, or remove it.' : 'A test or dev dependency on a module still makes this package unextractable.'}',
+              at(file, ref),
+              'platform package `${pkg.name}` imports module '
+                  '`${ref.package}`. Platform must not reach a module: '
+                  'declare a contract in platform_core and let the module '
+                  'register it.',
             ),
           );
         }
       }
 
-      if ((layer == 'features' || layer == 'data') && target != null) {
-        final problem = _moduleLayerProblem(pkg, layer, target, packages);
-        if (problem != null) {
-          blocking.add(
-            Violation(
-              'R3',
-              u.location,
-              '`${pkg.name}` ${u.kind.verb} ${problem.$1} `$target`. '
-                  '${problem.$2}',
-            ),
-          );
-        }
-      }
-
-      // An API package is the public surface of its module: contracts over
-      // the foundation and Flutter, nothing else. Importing its own module's
-      // domain would leak that module's entities to every consumer; importing
-      // any other module would chain removals.
-      if (layer == 'api' && target != null) {
-        final problem = _apiDependencyProblem(target, packages, root);
-        if (problem != null) {
-          blocking.add(
-            Violation(
-              'R3',
-              u.location,
-              'API package `${pkg.name}` ${u.kind.verb} `$target` ($problem). '
-                  'An API package may depend on the foundation '
-                  '(core_di, platform_kernel, core_common) and Flutter only.',
-            ),
-          );
-        }
-      }
-
-      if (isDomain) {
-        final problem = target != null
-            ? _domainDependencyProblem(pkg, target, packages, root, flutter)
-            : _dartLibraryProblem(u.dartLibrary);
-        if (problem != null) {
-          final what = target ?? 'dart:${u.dartLibrary}';
-          blocking.add(
-            Violation(
-              'R2',
-              u.location,
-              'domain package `${pkg.name}` ${u.kind.verb} `$what` '
-                  '($problem). Domain is pure Dart — it runs on a Dart VM, '
-                  'tests included — and depends on `domain_core` and its own '
-                  'module\'s domain only.',
-            ),
-          );
-        }
-      }
-
-      // The pure-Dart tier. Checked in the pubspec as well as the imports: R2
-      // once checked imports only, which is how `data_auth` kept a clean bill
-      // of health while declaring firebase_auth and google_sign_in — Flutter
-      // plugins that cannot run on a Dart VM — without a single
-      // `package:flutter` import in its source.
-      if (_isPureDartTier(pkg.name)) {
-        final problem = target != null
-            ? _pureDartProblem(target, flutter)
-            : _dartLibraryProblem(u.dartLibrary);
-        if (problem != null) {
-          final what = target ?? 'dart:${u.dartLibrary}';
-          blocking.add(
-            Violation(
-              'R9',
-              u.location,
-              '`${pkg.name}` is pure-Dart tier but ${u.kind.verb} `$what` '
-                  '($problem). Move whatever needs it into a Flutter-side '
-                  'package.',
-            ),
-          );
-        }
-      }
-    }
-
-    // R3: a package under modules/<m>/<layer> is named for its folder.
-    final expectedName = _expectedModuleName(pkg, root);
-    if (expectedName != null && pkg.name != expectedName) {
-      blocking.add(
-        Violation(
-          'R3',
-          pubspecRel,
-          '`${pkg.name}` sits at ${_segmentsBelow(pkg, root).join('/')} and '
-              'must be named `$expectedName` — the layer rules are read from '
-              'the folder, and the generators, composer and reviewers find a '
-              'module\'s packages by that name.',
-        ),
-      );
-    }
-
-    // --- R5: used but not declared ------------------------------------------
-    for (final u in uses) {
-      final target = u.package;
-      if (u.kind != _UseKind.import || target == null) continue;
-      final selfOrSdk = target == pkg.name || _sdkPackages.contains(target);
-      if (selfOrSdk || pkg.dependencies.contains(target)) continue;
-      blocking.add(
-        Violation(
-          'R5',
-          u.location,
-          '`${pkg.name}` imports `$target` but does not declare it in '
-              '`dependencies:`. Pub Workspaces hide this locally; it '
-              'breaks when the package is extracted.',
-        ),
-      );
-    }
-
-    // --- R11: platform group direction, by pubspec --------------------------
-    // `dependencies:` only. A dev dependency never ships and never reaches a
-    // consumer's graph: `platform_app_shell`'s tests use `core_storage` for
-    // their fakes, and that is not an edge of the product graph. (A dev
-    // dependency on a *module* is R1's.) Imports need no separate pass — R5
-    // already holds every import to `dependencies:`.
-    final group = _platformGroupOf(pkg, root);
-    if (group == 'invalid') {
-      blocking.add(
-        Violation(
-          'R11',
-          pubspecRel,
-          '`${pkg.name}` is not in a platform group folder. Move it to '
-              'platform/<group>/<name>, <group> one of '
-              '${_platformGroups.join(', ')}.',
-        ),
-      );
-    } else if (group != null) {
-      final allowed = _allowedGroupEdges[group]!;
-      for (final dep in pkg.dependencies) {
-        final target = packages[dep];
-        if (target == null || dep == pkg.name) continue;
-        // Every platform group sits below every module: a modules/ package is
-        // a target no group may reach (R1 says the same).
-        if (_isModuleRing(dep)) {
-          blocking.add(
-            Violation(
-              'R11',
-              pubspecRel,
-              '`${pkg.name}` (platform/$group) depends on `$dep`, a package '
-                  'under modules/. No platform group may reach a module.',
-            ),
-          );
-          continue;
-        }
-        final targetGroup = _platformGroupOf(target, root);
-        if (targetGroup == null || targetGroup == 'invalid') continue;
-        if (allowed.contains(targetGroup)) continue;
+      // --- R11: platform group direction, by pubspec ----------------------
+      final allowed = _allowedGroupEdges[place.group];
+      if (allowed == null) {
         blocking.add(
           Violation(
             'R11',
             pubspecRel,
-            '`${pkg.name}` (platform/$group) depends on `$dep` '
-                '(platform/$targetGroup). $group may depend on '
-                '${allowed.isEmpty ? 'no other platform package' : allowed.join(', ')}.',
+            '`${pkg.name}` sits in platform/${place.group}, which is not a '
+                'platform group: one of ${_allowedGroupEdges.keys.join(', ')}.',
+          ),
+        );
+      } else {
+        for (final dep in pkg.dependencies) {
+          final target = _where[dep];
+          if (target == null || target.kind != 'platform' || dep == pkg.name) {
+            continue;
+          }
+          if (allowed.contains(target.group)) continue;
+          blocking.add(
+            Violation(
+              'R11',
+              pubspecRel,
+              '`${pkg.name}` (platform/${place.group}) depends on `$dep` '
+                  '(platform/${target.group}). ${place.group} may depend on '
+                  '${allowed.isEmpty ? 'no other platform package' : allowed.join(', ')}.',
+            ),
+          );
+        }
+      }
+    }
+
+    // --- R2: the domain is pure Dart --------------------------------------
+    // `lib/src/domain/**` (and `platform_core`'s `lib/domain.dart`) may reach
+    // its own domain files, `dart:` libraries the VM has, `platform_core`'s
+    // pure entry `package:platform_core/domain.dart`, and hosted packages
+    // that are neither Flutter-bound nor transport or persistence.
+    for (final file in files) {
+      if (!_isDomainFile(file, pkg.rootPath)) continue;
+      for (final ref in _scanFile(file).importedUris) {
+        final String? problem;
+        final own = _ownTarget(ref, file, pkg);
+        if (ref.dartLibrary != null) {
+          problem = _dartLibraryProblem(ref.dartLibrary);
+        } else if (own != null) {
+          problem = _isDomainFile(own, pkg.rootPath)
+              ? null
+              : 'a file of this package outside its domain';
+        } else if (ref.uri == 'package:platform_core/domain.dart') {
+          problem = null;
+        } else if (_where.containsKey(ref.package)) {
+          problem =
+              'a workspace package other than '
+              '`package:platform_core/domain.dart`';
+        } else {
+          problem = _pureDartProblem(ref.package!, flutter);
+        }
+        if (problem == null) continue;
+        blocking.add(
+          Violation(
+            'R2',
+            at(file, ref),
+            'domain file imports `${ref.uri}` ($problem). The domain is pure '
+                'Dart — it runs on a Dart VM, tests included (RULE-03).',
+          ),
+        );
+      }
+    }
+
+    // --- R3: module layers and module boundaries --------------------------
+    // Inside a module, `Feature -> Domain <- Data`: a feature never imports
+    // the data layer, data never imports the feature, and `src/api/` (the
+    // public contracts) imports none of the three. Across modules, only the
+    // other module's public `package:<m>/<m>.dart`, and only from the feature.
+    if (module != null) {
+      for (final file in files) {
+        final from = _moduleLayerOf(file, pkg.rootPath);
+        for (final ref in _scanFile(file).importedUris) {
+          final own = _ownTarget(ref, file, pkg);
+          String? problem;
+          if (own != null) {
+            final to = _moduleLayerOf(own, pkg.rootPath);
+            problem = switch ((from, to)) {
+              ('feature', 'data') =>
+                'the feature imports the data layer: depend on the domain '
+                    '(use cases, repository interfaces) instead',
+              ('data', 'feature') =>
+                'the data layer imports the feature: data implements domain '
+                    'contracts and never reaches the UI',
+              ('api', 'domain' || 'data' || 'feature') =>
+                'the public API imports `src/$to/`: an API holds contracts '
+                    'other modules use, and leaks nothing of its module',
+              _ => null,
+            };
+          } else if (_isModule(ref.package)) {
+            final other = ref.package!;
+            if (ref.uri != 'package:$other/$other.dart') {
+              problem =
+                  'module `$other` is reached past its public API: '
+                  'import `package:$other/$other.dart` only';
+            } else if (from != 'feature') {
+              problem =
+                  'only the feature layer may use another module\'s '
+                  'API (`src/$from/` imports `$other`)';
+            }
+          }
+          if (problem == null) continue;
+          blocking.add(Violation('R3', at(file, ref), '$problem (RULE-04).'));
+        }
+      }
+    }
+
+    // --- R5: used but not declared ------------------------------------------
+    for (final file in files) {
+      for (final ref in _scanFile(file).importedUris) {
+        final target = ref.package;
+        if (target == null) continue;
+        final selfOrSdk = target == pkg.name || _sdkPackages.contains(target);
+        if (selfOrSdk || pkg.dependencies.contains(target)) continue;
+        blocking.add(
+          Violation(
+            'R5',
+            at(file, ref),
+            '`${pkg.name}` imports `$target` but does not declare it in '
+                '`dependencies:`. Pub Workspaces hide this locally; it '
+                'breaks when the package is extracted.',
           ),
         );
       }
@@ -1069,7 +575,7 @@ void main(List<String> args) {
 
     // --- R4: shared constants belong in utils/ ----------------------------
     for (final file in files) {
-      // Design-token exception: core_base_ui keeps its tokens in styles/,
+      // Design-token exception: platform_ui keeps its tokens in styles/,
       // which names the intent better than a generic utils/ bucket.
       final below = p.posix.relative(file, from: pkg.rootPath);
       if (below.contains('/utils/') || below.contains('/styles/')) continue;
@@ -1211,14 +717,14 @@ void main(List<String> args) {
         final rel = p.posix.relative(file, from: root);
         for (final ref in _scanFile(file).importedUris) {
           final target = ref.package;
-          if (target == null || !_isModulePackage(target)) continue;
+          if (!_isModule(target)) continue;
           blocking.add(
             Violation(
               'R10',
               '$rel:${ref.line}',
               'the app imports `$target`. Only `$_compositionRoot` may name '
-                  'a module (its API package included); everywhere else '
-                  'declare a contract in `core_di` and resolve it with '
+                  'a module; everywhere else declare a contract in '
+                  '`platform_core` and resolve it with '
                   '`getItOrNull`. A type import cannot be guarded — it fails '
                   'the build the moment that module is removed.',
             ),
@@ -1616,7 +1122,7 @@ List<Violation> _hygieneViolations(String root) {
               '$rel:${site.line}',
               '`${site.text}` forks on the platform outside the allow-list. '
                   'What an app does on a platform is declared in its '
-                  'manifest and read from `PlatformFacts` (RULE-82); the only '
+                  'profile (`PlatformFacts` in lib/app/app_profile.dart) (RULE-82); the only '
                   'place that asks the Flutter runtime is '
                   '`resolveAppPlatform()`. If this is an OS API that does not '
                   'exist everywhere, add the file to `kPlatformForkAllowList` '
@@ -1757,22 +1263,20 @@ void _report(
   Duration elapsed,
 ) {
   const ruleTitles = <String, String>{
-    'R1': 'Dependency direction (platform must not reach modules)',
+    'R1': 'Platform never reaches a module',
     'R2': 'Domain is pure Dart',
-    'R3': 'Module layer boundaries (feature, data, API)',
+    'R3': 'Module layers and module boundaries',
     'R4': 'Package constants live in utils/',
     'R5': 'Every import is declared',
     'R6': 'Generated files are not hand-edited',
     'R7': 'Responsive sizing goes through BuildContext',
     'R8': 'Removable contracts resolve optionally',
-    'R9': 'The pure-Dart tier stays pure',
     'R10': 'The app shell composes modules, it does not import them',
     'R11': 'Platform group direction',
     'R12': 'No PowerShell scripts',
     'R13': 'No analyzer suppressions or package-local lint config',
     'R14': 'Data source folders are data_sources/',
     'R15': 'The I prefix is reserved for interfaces',
-    'R16': 'The shell contract catalog is complete',
     'R17': 'Platform forks are an app decision',
     'R18': 'Bloc event handlers are async',
     'R19': 'Runtime diagnostics go through DynamicLogger',
@@ -1843,68 +1347,40 @@ HOW EDGES ARE READ
   each `if (...) 'uri'` configuration of a conditional import — however it is
   spelled (`import'x';`, two directives on a line, a wrapped `show` clause).
   A directive-looking line inside a block comment or a string is not one.
-  A package is judged by where it lives in the workspace, never by its name:
-  a hosted `feature_discovery` or `data_table_2` is third-party code, and a
-  package under modules/<m>/{domain,data,feature,api} is a domain / data /
-  feature / API package whatever it is called (R3 checks the name matches its
-  folder). Paths are read relative to the repository, so the directory the
-  checkout lives in (`~/gen/app`, `/srv/modules/ci`) changes nothing.
+  A package is judged by its folder: platform/<group> (core, infra,
+  notifications, ui, shell), modules/<m> (one package per module:
+  lib/<m>.dart is its public API, lib/src/{api,domain,data,feature} the rest),
+  apps/<id>.
 
 RULES CHECKED
-  R1  Dependency direction
-      No package under platform/ — every group, platform/layers/data
-      (data_core) and platform/layers/domain (domain_core) included — may
-      import or declare a workspace package living under modules/ (a domain,
-      data, feature, API or custom package), nor domain_core / data_core except
-      for the approved edges listed at the top of the run. A platform package
-      is recognised by its folder, not by its name. Checked in lib/ imports
-      and pubspec.yaml `dependencies:`, and — for module targets, which have no
-      approved edge — in `dev_dependencies:` and in test/ and
-      integration_test/ imports as well: a dev dependency on a module still
-      makes the package unextractable and the module unremovable.
-      (platform -> platform dev dependencies stay exempt: R11.)
+  R1  Platform never reaches a module
+      No package under platform/ may import (lib/, test/) or declare
+      (`dependencies:`, `dev_dependencies:`) a package under modules/.
 
   R2  Domain is pure Dart
-      A domain package (modules/<m>/domain, or domain_core) may not import or
-      declare — under `dependencies:` or `dev_dependencies:`, and in test/ —
-      flutter (or flutter_test, any package that depends on the Flutter SDK or
-      is a Flutter plugin, found through the pubspecs pub resolved,
-      `.dart_tool/package_config.json`), material_ui, cupertino_ui, go_router,
-      provider, flutter_bloc, dio, retrofit, drift or http, nor a workspace
-      package other than domain_core and a domain package of its own module
-      (no platform package, no data / feature / API / custom package, no other
-      module's domain). A domain test therefore runs on `package:test` (RULE-60).
-      Nor may it import an engine- or browser-only Dart library: dart:ui,
-      dart:html, dart:js, dart:js_interop(_unsafe), dart:js_util, dart:web_ui,
-      dart:web_gl, dart:web_audio, dart:web_sql, dart:indexed_db, dart:svg.
-      (dart:io is not banned: whether a domain may use it is undecided.)
+      A domain file — lib/src/domain/** of any package, and platform_core's
+      lib/domain.dart — may import its own package's domain files,
+      `package:platform_core/domain.dart`, and hosted packages that are not
+      Flutter-bound (the Flutter SDK, a plugin, or anything depending on one,
+      found through `.dart_tool/package_config.json`) nor transport or
+      persistence (dio, retrofit, drift, http, …). No other workspace package,
+      no engine- or browser-only `dart:` library (dart:ui, dart:html, …).
 
-  R3  Module layer boundaries (Feature -> Domain <- Data)
-      A feature may not import or declare another feature, any data_* package,
-      or another module's domain or custom package. A data package may not
-      import or declare a feature, nor another module's data, domain, API or
-      custom package (data_core and its own module's packages are fine).
-      Cross-feature work goes through the other module's API package
-      (modules/<id>/api, named <id>_api — open to features only) or a
-      product-neutral contract in core_di. An API package (<id>_api under
-      modules/) may depend on platform/foundation/ packages and Flutter/pub
-      packages only — never on its own module's domain/data/feature, another
-      module's package or API, or any other platform group. Checked in lib/
-      imports, `dependencies:`, `dev_dependencies:` and test/ and
-      integration_test/ imports. And a package at modules/<m>/<layer> must be
-      named for its folder: domain_<m>, data_<m>, feature_<m>, <m>_api — the
-      layer rules read the folder, so a mis-named package is reported rather
-      than silently classified.
+  R3  Module layers and module boundaries
+      Inside a module: src/feature/ never imports src/data/, src/data/ never
+      imports src/feature/, and src/api/ imports none of src/{domain,data,
+      feature}. Across modules: only `package:<m>/<m>.dart` (the other
+      module's public API), and only from src/feature/.
 
   R4  Package constants live in utils/
       A *public* `static const` must sit in a `utils/` directory (in practice
       lib/src/utils/). Files under a `styles/` directory are exempt — that is
-      where core_base_ui keeps its design tokens. Private `_name` constants may
+      where platform_ui keeps its design tokens. Private `_name` constants may
       stay beside the code that uses them. A package with no shared constants
       needs no utils/ directory — this rule never asks for an empty folder.
 
   R5  Every import is declared
-      Every `package:X` used under lib/ must appear in that package's
+      Every `package:X` imported under lib/ must appear in that package's
       `dependencies:`. Pub Workspaces share one package_config.json, so an
       undeclared import still compiles locally and only breaks on extraction.
 
@@ -1933,8 +1409,9 @@ RULES CHECKED
       not followed, since without types `.r` there may be `Color.r`.
 
   R8  Removable contracts resolve optionally
-      A `core_di` contract or a module API type (declared in any <id>_api
-      package) implemented only under modules/ (any layer — a data
+      A platform contract (declared under platform_core's lib/src/contracts/)
+      or a module API type (declared under a module's lib/src/api/)
+      implemented only under modules/ (any layer — a data
       package's gateway as much as a feature's navigator) disappears when
       that module is removed. `getIt<T>()` and `getAll<T>()` throw in
       that case, so such a type must be resolved with `getItOrNull<T>()` /
@@ -1962,24 +1439,10 @@ RULES CHECKED
       Invisible to `flutter analyze`: the lookup type-checks, then crashes at
       runtime on whichever screen calls it.
 
-  R9  The pure-Dart tier stays pure
-      `platform_kernel` must neither import nor declare in `pubspec.yaml`
-      (`dependencies:` and `dev_dependencies:`, and in its test/):
-      Flutter and its bound packages (material_ui, cupertino_ui,
-      flutter_localizations, flutter_web_plugins, go_router, provider,
-      flutter_bloc), the transport and persistence libraries (dio, retrofit,
-      drift, http), or any package that is a Flutter plugin or depends on the
-      Flutter SDK, directly or through other packages (read from the
-      workspace pubspecs and `.dart_tool/package_config.json`), flutter_test
-      included, nor an engine- or browser-only Dart library (the R2 list:
-      dart:ui, dart:html, dart:js_interop, ...). The pubspec half matters: a
-      package can declare a Flutter plugin and never write
-      `import 'package:flutter/...'`.
-
   R10 The app shell composes modules, it does not import them
-      In an app (a package with app_manifest.yaml), only lib/di/injection.dart
+      In an app (a package under apps/), only lib/di/injection.dart
       — the composition root, matched as that exact path — may import a
-      package living under modules/ (domain, data, feature, API or custom).
+      package living under modules/.
       Anywhere else in the app — lib/, test/, integration_test/, test_driver/,
       tool/, every .dart file under the app root bar generated output — a
       module import is an unguardable compile-time dependency: the build
@@ -1987,20 +1450,14 @@ RULES CHECKED
       module-like name is not a module package.
 
   R11 Platform group direction
-      Every package under platform/ sits in a group folder,
-      platform/<group>/<package>, and may declare (under `dependencies:`)
-      platform packages of these groups only:
-        layers/domain (domain_core)  nothing — the leaf
-        foundation                   foundation, layers/domain
-        layers (data_core, other)    foundation, layers/domain
-        infra                        foundation, layers — no infra -> infra
-        ui                           foundation, ui
-        state                        foundation, layers, ui
-        shell                        every group
-      The group comes from the folder, the one thing that records it.
-      dev_dependencies are not checked: they never ship (the shell's tests
-      use core_storage for fakes). A package directly under platform/, or in
-      an unknown group folder, is itself a violation.
+      Every package under platform/ is one of five groups and may declare
+      (under `dependencies:`) platform packages of these groups only:
+        core            nothing — the leaf
+        infra           core
+        notifications   core, infra
+        ui              core, infra
+        shell           core, infra, notifications, ui
+      dev_dependencies are not checked: they never ship.
 
   R12 No PowerShell scripts
       No *.ps1 file anywhere in the working tree. Windows' default execution
@@ -2042,17 +1499,6 @@ RULES CHECKED
       start of a concrete class (`IOClient`) is reported as well — rename it
       or make it abstract; longer acronyms are written as words in Dart
       (`IosConfig`), which does not match.
-
-  R16 The shell contract catalog is complete
-      `platform_app_shell` keeps one table of what the shell resolves from
-      dependency injection (`SHELL_CONTRACTS`); each app declares every
-      optional row under `capabilities:` as provided, or absent with a reason
-      (RULE-81). So (a) every `core_di` or module-API contract that a platform/
-      package resolves with `getItOrNull<X>` / `getAllOrEmpty<X>` — and that is
-      implemented only inside a module, or by nobody — needs a
-      `ShellContract<X>` row, and (b) every row's type must be declared by some
-      package. Adding a shell lookup without cataloguing it fails here, so the
-      catalog cannot rot. Skipped when there is no platform_app_shell catalog.
 
   R17 Platform forks are an app decision
       `Platform.isX`, `Platform.operatingSystem`, `kIsWeb`,

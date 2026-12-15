@@ -1,75 +1,56 @@
-# Guide: Create a Domain + Data Package
+# Guide: Add Domain and Data to a Module
 
 ## Goal
 
-You add a business capability — the worked example is `payment`. You get `domain_payment` (pure business rules) and `data_payment` (the implementation that talks to the outside world). At the end a feature can call a use case, backed by a repository that converts every failure into a `Result`. No `throw` escapes to the UI.
+You add a business capability to a module — the worked example is `payment`. You write the domain (pure business rules) and the data layer (the code that talks to the outside world) inside the module's `lib/src/domain/` and `lib/src/data/`. At the end a screen can call a use case, backed by a repository that turns every failure into a `Result`. No `throw` reaches the UI.
 
 ## Prerequisites
 
-- A working setup — [`../getting-started/01_setup.md`](../getting-started/01_setup.md). The tutorial builds a small slice like this one, end to end: [`../getting-started/04_first_feature_tutorial.md`](../getting-started/04_first_feature_tutorial.md).
-- What the two layers are for, and what they may import — [`../architecture/03_domain.md`](../architecture/03_domain.md), [`../architecture/04_data.md`](../architecture/04_data.md).
+- A working setup — [`../getting-started/01_setup.md`](../getting-started/01_setup.md). The tutorial builds a small slice like this one: [`../getting-started/04_first_feature_tutorial.md`](../getting-started/04_first_feature_tutorial.md).
+- What the two layers are for and what they may import — [`../architecture/03_domain.md`](../architecture/03_domain.md), [`../architecture/04_data.md`](../architecture/04_data.md).
 
 ---
 
-## 1. Generate both packages
+## 1. Start from the module
+
+A module has one package, so there is nothing separate to generate for domain and data. Every generated module already has both folders, each with one stub:
 
 ```bash
-dart tools/module_generator/generate.dart 2 payment   # domain_payment
-dart tools/module_generator/generate.dart 3 payment   # data_payment
+dart tools/module_generator/generate.dart payment          # a module with a screen
+dart tools/module_generator/generate.dart payment --no-ui  # domain + data only
 ```
 
-> [!NOTE]
-> For types `2` and `3` the generator scaffolds the folders, `pubspec.yaml`, `lib/di/module.dart`
-> and **one stub each**: `IPaymentRepository` in `domain/lib/src/repositories/` and
-> `PaymentRepositoryImpl extends BaseRepository` in `data/lib/src/repositories_impl/`, both with a
-> placeholder `ping()`. Generate the domain **first**: the data package then depends on
-> `domain_payment` and registers `@LazySingleton(as: IPaymentRepository)`. Replace `ping()` with
-> the real operations of §5 (repository interface) and §9 (RepositoryImpl) below — every other
-> class you write by hand. Each run also composes the package (`composer sync`), resolves
-> dependencies, runs `build_runner` and writes the package barrel, like a feature
-> ([`01_new_feature.md`](01_new_feature.md) § 2). See
-> the `ModuleType.domain` / `ModuleType.data` branches in
-> [`tools/module_generator/generate.dart`](../../../tools/module_generator/generate.dart).
+- `lib/src/domain/repositories/i_payment_repository.dart` — `IPaymentRepository` with a placeholder `ping()`;
+- `lib/src/data/repositories_impl/payment_repository_impl.dart` — `PaymentRepositoryImpl extends BaseRepository`, registered `@LazySingleton(as: IPaymentRepository)`.
 
-It creates:
-
-```
-modules/payment/domain/lib/src/     repositories/
-modules/payment/data/lib/src/       repositories_impl/
-```
-
-Those two folders hold the one stub each. Every other folder you create with its first file, as the steps below reach it: `entities/`, `params/` and `usecases/` in the domain package; `models/` and `data_sources/{remote,local}/` in the data package; and `utils/` in either one, for the constants that package owns (RULE-09). Git tracks no empty directory and the barrel pass deletes an empty one, so a folder you have not filled is simply absent — also on a fresh clone.
+Replace `ping()` with the real operations (steps 5 and 9). Create every other folder with its first file: `entities/`, `params/`, `usecases/` in the domain; `models/` and `data_sources/{remote,local}/` in the data layer; `utils/` for constants the layer owns (RULE-09).
 
 ## 2. Plan the build order
 
-Each step only depends on the ones above it, so nothing needs rework:
+Each step depends only on the ones above it:
 
-| # | Layer | What | Where, under `modules/` |
+| # | Layer | What | Where, under `modules/<name>/lib/src/` |
 | :-- | :-- | :-- | :-- |
-| 1 | Domain | Entity | `payment/domain/lib/src/entities/` |
-| 2 | Domain | Params | `payment/domain/lib/src/params/` |
-| 3 | Domain | Repository **interface** | `payment/domain/lib/src/repositories/` |
-| 4 | Domain | UseCase | `payment/domain/lib/src/usecases/` |
-| 5 | Data | Model | `payment/data/lib/src/models/` |
-| 6 | Data | DataSource | `payment/data/lib/src/data_sources/{remote,local}/` |
-| 7 | Data | RepositoryImpl | `payment/data/lib/src/repositories_impl/` |
+| 1 | Domain | Entity | `domain/entities/` |
+| 2 | Domain | Params | `domain/params/` |
+| 3 | Domain | Repository interface | `domain/repositories/` |
+| 4 | Domain | UseCase | `domain/usecases/` |
+| 5 | Data | Model | `data/models/` |
+| 6 | Data | DataSource | `data/data_sources/{remote,local}/` |
+| 7 | Data | RepositoryImpl | `data/repositories_impl/` |
 
 > [!CAUTION]
-> The domain layer is **pure Dart** (RULE-03). Importing `package:flutter/...`, `package:dio/...` or `package:retrofit/...` anywhere under `modules/*/domain/` is forbidden — and so is any workspace package other than `domain_core` and the module's own domain, which rules out every `core_*` package; `arch_check` R2 reads imports, `dependencies:` and `dev_dependencies:`. Allowed: `dart:*` (bar the engine-only libraries), `domain_core`, `freezed_annotation`, `json_annotation`, `injectable`.
+> The domain is pure Dart (RULE-03). A file under `lib/src/domain/` imports only its own domain files, `package:platform_core/domain.dart`, `dart:` libraries the VM has, and non-Flutter packages such as `freezed_annotation` and `injectable`. No Flutter, no `dio`, no `drift`. `arch_check` R2 enforces it. The data layer never imports the feature layer, and the feature layer never imports the data layer (R3).
 
 ## 3. Write the entity
 
-Freezed, immutable, with the `const Class._()` private constructor so you can add methods later.
-Real code from
-[`modules/auth/domain/lib/src/entities/user_entity.dart`](../../../modules/auth/domain/lib/src/entities/user_entity.dart):
+Freezed and immutable, with the private `const Class._()` constructor so you can add methods later (RULE-49). Real code from [`modules/auth/lib/src/domain/entities/user_entity.dart`](../../../modules/auth/lib/src/domain/entities/user_entity.dart):
 
 ```dart
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'user_entity.freezed.dart';
 
-/// SAMPLE — the user as the auth module models it. No `fromJson`: parsing a
-/// payload is the data layer's job (`UserModel`).
 @freezed
 abstract class UserEntity with _$UserEntity {
   const UserEntity._();
@@ -79,18 +60,13 @@ abstract class UserEntity with _$UserEntity {
 }
 ```
 
-Entities carry **business** fields only — no `statusCode`, no `message`, no transport concerns. Whatever you add is visible to everything that can see the entity, which is why the cross-module session contract carries a narrower `SessionPrincipal` (`AuthStatusStreamImpl` does the narrowing) instead of this type.
+An entity carries business fields only — no `statusCode`, no `message`, no JSON. Parsing a payload is the data layer's job.
 
 ## 4. Write the params
 
-Also Freezed. Real code from
-[`login_params.dart`](../../../modules/auth/domain/lib/src/params/login_params.dart):
+Also Freezed. Real code from [`login_params.dart`](../../../modules/auth/lib/src/domain/params/login_params.dart). Use `NoParams` from `platform_core` when a use case takes no input.
 
 ```dart
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'login_params.freezed.dart';
-
 @freezed
 abstract class LoginParams with _$LoginParams {
   const factory LoginParams({required String email, required String password}) =
@@ -98,43 +74,29 @@ abstract class LoginParams with _$LoginParams {
 }
 ```
 
-Use `NoParams` from `domain_core` when a use case takes no input.
-
 ## 5. Declare the repository interface
 
-Named `i_<name>_repository.dart`, class prefixed `I` (RULE-78). Every method returns `Result<T>`:
+The file is `i_<name>_repository.dart` and the class has the `I` prefix (RULE-78). Every method returns `Result<T>`:
 
 ```dart
-// modules/payment/domain/lib/src/repositories/i_payment_repository.dart
-import 'package:domain_core/domain_core.dart';
+// modules/payment/lib/src/domain/repositories/i_payment_repository.dart
+import 'package:platform_core/domain.dart';
 
 import '../entities/payment_entity.dart';
 import '../params/charge_params.dart';
 
 abstract class IPaymentRepository {
   Future<Result<PaymentEntity>> charge(ChargeParams params);
-
-  Result<void> clearPendingCharge();
 }
 ```
 
-The interface lives in **domain**; the implementation lives in **data**. That inversion is what
-keeps domain free of Dio, Firebase and Drift.
+The interface lives in the domain and the implementation in the data layer. That keeps the domain free of Dio, Firebase and Drift.
 
 ## 6. Write the use case
 
-`@injectable`, extends `BaseUseCase<ReturnType, Params>`, returns `Result<T>`. Real code from
-[`modules/auth/domain/lib/src/usecases/login_usecase.dart`](../../../modules/auth/domain/lib/src/usecases/login_usecase.dart):
+`@injectable`, extends `BaseUseCase<Return, Params>`, returns `Result<T>`, one operation. Real code from [`login_usecase.dart`](../../../modules/auth/lib/src/domain/usecases/login_usecase.dart):
 
 ```dart
-import 'package:domain_core/domain_core.dart';
-import 'package:injectable/injectable.dart';
-
-import '../entities/user_entity.dart';
-import '../params/login_params.dart';
-import '../repositories/i_auth_repository.dart';
-
-/// Authenticates a user with email and password.
 @injectable
 class LoginUseCase extends BaseUseCase<UserEntity, LoginParams> {
   LoginUseCase(this._repository);
@@ -147,27 +109,13 @@ class LoginUseCase extends BaseUseCase<UserEntity, LoginParams> {
 }
 ```
 
-`BaseUseCase` is a single-method contract
-([`base_use_case.dart`](../../../platform/layers/domain/lib/src/usecases/base_use_case.dart)) —
-one use case, one operation. Dependencies come through the constructor; never call `getIt<T>()`
-inside a use case.
+Dependencies come through the constructor. Never call `getIt<T>()` inside a use case (RULE-11).
 
 ## 7. Write the model
 
-Freezed + `json_serializable`, `implements BaseModel<Entity>`, with a `toEntity()` mapper. Real
-code from
-[`modules/auth/data/lib/src/models/user_model.dart`](../../../modules/auth/data/lib/src/models/user_model.dart):
+Freezed and `json_serializable`, `implements BaseModel<Entity>`, with a `toEntity()` mapper. Real code from [`user_model.dart`](../../../modules/auth/lib/src/data/models/user_model.dart):
 
 ```dart
-import 'package:data_core/data_core.dart';
-import 'package:domain_auth/domain_auth.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'user_model.freezed.dart';
-part 'user_model.g.dart';
-
-/// The login / refresh payload. `token` is the session credential: it is read
-/// here, handed to the local data source and never reaches [UserEntity].
 @freezed
 abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
   const UserModel._();
@@ -187,84 +135,27 @@ abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
 }
 ```
 
-The model has the shape of the payload; `toEntity()` is the boundary where it narrows — here `token` is dropped, because a credential is something the transport hands back, not part of who the user is. The field names above match the backend's, so there is nothing to annotate; when the server spells one differently, add `@JsonKey(name: '…')` to that field in the model and the entity never sees the wire name.
+The model has the shape of the payload. `toEntity()` is where it narrows: the `token` is dropped, because a credential is not part of who the user is. When the server spells a field differently, add `@JsonKey(name: '…')` in the model only.
 
 ## 8. Write the data source
 
-Directories are `data_sources/remote/` (Retrofit) and `data_sources/local/` (storage / DB) —
-**snake_case, plural, never `datasources/`**.
+The folders are `data_sources/remote/` (Retrofit) and `data_sources/local/` (storage or database) — never `datasources/` (RULE-40).
 
-> [!IMPORTANT]
-> A DataSource returns a **Model**, never an Entity — mapping to the entity is the repository's
-> job. It must also never expose a *generated* type in its signatures: a Drift row class or a
-> Retrofit envelope leaking through the interface couples every consumer to that library. The
-> `cache` sample module (`data_cache`) shows the pattern — its interface speaks only in its own
-> `CacheEntryModel`, and converts the Drift row at the boundary:
->
-> ```dart
-> abstract class ICacheEntryLocalDataSource {
->   Future<void> save(String key, String value);
->
->   Future<CacheEntryModel?> getEntry(String key);
-> }
-> ```
-
-DataSources let exceptions bubble up — the repository is the only place that catches.
-
-### Own your storage keys
-
-If your package persists key-value data, it declares its **own** `StorageValue` from the injected
-`StorageManager`. `core_storage` provides the mechanism only; it defines no keys.
-
-Keys go in `utils/` — real code from
-[`modules/auth/data/lib/src/utils/auth_constants.dart`](../../../modules/auth/data/lib/src/utils/auth_constants.dart),
-which holds the package's endpoints (`AuthApiConstants`) and its keys in one file (RULE-09):
+A data source returns a Model, never an Entity, and never exposes a generated type (a Drift row, a Retrofit envelope) in its signatures (RULE-41). The `cache` sample shows it:
 
 ```dart
-/// Physical storage keys owned by `data_auth` — no other package reads them.
-class AuthStorageKeys {
-  AuthStorageKeys._();
+abstract class ICacheEntryLocalDataSource {
+  Future<void> save(String key, String value);
 
-  static const String TOKEN = 'token';
+  Future<CacheEntryModel?> getEntry(String key);
 }
 ```
 
-The owner then builds its value and hydrates it at boot
-([`auth_local_data_source.dart`](../../../modules/auth/data/lib/src/data_sources/local/auth_local_data_source.dart)):
-
-```dart
-@lazySingleton
-class AuthLocalDataSource {
-  AuthLocalDataSource(this._storageManager);
-
-  final StorageManager _storageManager;
-
-  late final _token = StorageValue<String>(
-    _storageManager.getStorage(StorageType.secure),
-    AuthStorageKeys.TOKEN,
-  );
-
-  /// Hydrates the cache from disk at startup, so [getUserToken] is correct from
-  /// the first read.
-  @PostConstruct(preResolve: true)
-  Future<void> initialize() => _token.readFromStorage();
-  // …
-}
-```
-
-A second key adds a second `StorageValue` field, and `initialize()` hydrates both with `Future.wait`.
-
-> [!CAUTION]
-> A storage owner must be a **singleton** (`@lazySingleton` / `@singleton`) with
-> `@PostConstruct(preResolve: true)`. Register it as `@injectable` and every injection builds a
-> fresh instance with an **empty in-memory cache** — synchronous getters then return `null` even
-> though the value is on disk. More in [`06_storage.md`](06_storage.md).
+A data source lets exceptions bubble up. Only the repository catches. A data source that persists a key-value setting follows [`06_storage.md`](06_storage.md); one that uses SQL follows [`07_database.md`](07_database.md); a Retrofit client is built in a `@module` ([`05_di.md`](05_di.md)) and described in [`08_networking.md`](08_networking.md).
 
 ## 9. Implement the repository
 
-Extends `BaseRepository` from `data_core` and wraps every call in `execute()` (async) or
-`executeSync()` (sync). Real code from
-[`modules/cache/data/lib/src/repositories_impl/cache_entry_repository_impl.dart`](../../../modules/cache/data/lib/src/repositories_impl/cache_entry_repository_impl.dart):
+Extend `BaseRepository` and wrap every call in `execute()` (async) or `executeSync()`. Real code from [`cache_entry_repository_impl.dart`](../../../modules/cache/lib/src/data/repositories_impl/cache_entry_repository_impl.dart):
 
 ```dart
 @LazySingleton(as: ICacheEntryRepository)
@@ -281,161 +172,40 @@ class CacheEntryRepositoryImpl extends BaseRepository
       mapper: (model) => model?.toEntity(),
     );
   }
-
-  @override
-  Future<Result<void>> save(String key, String value) {
-    return execute<void, void>(() => _local.save(key, value));
-  }
 }
 ```
 
-Note the shape: the data source returns **models**, and `mapper` converts them to entities at
-this boundary. Nothing above this layer ever sees a `CacheEntryModel`.
+The data source returns models, and `mapper` turns them into entities at this boundary. Nothing above this layer sees a model. `execute` also takes `successCondition` and `onSuccess`: [`auth_repository_impl.dart`](../../../modules/auth/lib/src/data/repositories_impl/auth_repository_impl.dart) uses them to turn a 200 response with an error body into a `Failure` before it maps.
 
-`execute<R, T>` takes the raw operation and an optional `mapper` to convert Model → Entity:
-
-```dart
-// modules/auth/data/lib/src/repositories_impl/auth_repository_impl.dart — _authenticate
-return execute<BaseEntity<UserModel>, UserEntity>(
-  request,
-  successCondition: (response) {
-    final user = response.data;
-    return response.isSuccess &&
-        user != null &&
-        (!requiresToken || _hasToken(user));
-  },
-  onSuccess: (response) async {
-    final user = response.data!;
-    if (_hasToken(user)) await _local.saveUserToken(user.token!);
-  },
-  mapper: (response) => response.data!.toEntity(),
-);
-```
-
-The remote data source returns the `BaseEntity<UserModel>` envelope, so `R` is the envelope and `mapper` unwraps it. `successCondition` turns a 200 with an error body (or no `data`) into a `Failure` before `mapper` runs — which is what makes the `!` safe — and `onSuccess` runs only after it passes. A sign-in answer without a token is no session, so `login` passes `requiresToken: true` and `successCondition` fails it; a renewal that omits the token keeps the stored one. A rejected response fails with `ErrorCodes.RESPONSE_REJECTED`, carrying the envelope's `message`; a `null` result for a non-nullable `T` fails with `ErrorCodes.EMPTY_RESPONSE`.
-
-Both wrappers `catch` everything and funnel it through `ErrorHandler.handleError(e)` into a
-`Failure` — see the outer `catch (e)` of `execute` and of `executeSync` in
-[`base_repository.dart`](../../../platform/layers/data/lib/src/base_repository.dart).
-
-> [!CAUTION]
-> Use `ErrorHandler.handleError(e)`. **Never** `AppFailure.fromException()`. And never let a
-> `throw` escape the data layer — the UI must only ever receive a `Result`.
+`execute` and `executeSync` catch everything and send it through `ErrorHandler.handleError(e)` ([`base_repository.dart`](../../../platform/core/lib/src/data/base_repository.dart)). Never call `AppFailure.fromException()` and never let a `throw` leave the data layer (RULE-42, RULE-43).
 
 > [!WARNING]
-> **`ErrorHandler` has no Firebase branch today.** Reading `ErrorHandler._classify` (behind
-> `handleError`) in [`error_handler.dart`](../../../platform/foundation/kernel/lib/src/error/error_handler.dart):
-> it handles `AppException`, whatever a registered `ErrorClassifier` claims (`core_network`'s
-> `DioFailureClassifier` maps `DioException`), `SocketException`, `HttpException` and
-> `FormatException` — but not `FirebaseException`, `FirebaseAuthException` or `PlatformException`.
-> Every Firebase error therefore lands on the fallback:
->
-> ```dart
-> return ServerFailure(
->   message: _isDebug ? error.toString() : _unknownMessage, // 'Unknown error occurred'
->   code: ErrorCodes.UNKNOWN, // 9999
-> );
-> ```
->
-> In a release build a wrong password and a network outage are indistinguishable — both say
-> *"Unknown error occurred"*. If your package uses Firebase, register an `ErrorClassifier` for its
-> exceptions (`ErrorHandler.registerClassifier`, from your package's DI module — the way
-> `DioFailureClassifier` does) before relying on error codes in the UI.
+> `ErrorHandler` knows `AppException`, `SocketException`, `HttpException`, `FormatException` and whatever a registered `ErrorClassifier` claims (`DioFailureClassifier` for Dio). A `FirebaseException` falls to the unknown failure, and a release build shows *"Unknown error occurred"*. If your module uses Firebase, register an `ErrorClassifier` from its DI module with `ErrorHandler.registerClassifier`.
 
 ## 10. Declare the dependencies and regenerate
 
-Declare dependencies explicitly in both `pubspec.yaml` files. The generator already wrote the
-starting set — `domain_core` and `injectable` for the domain package; `data_core`, `domain_core`,
-`domain_payment` and `injectable` for the data package. Add the rest **as your code starts
-importing them**, not before: `check_unused_packages` fails on a dependency declared but never
-imported, and `arch_check` R5 fails on one imported but not declared. The first entity brings
-`freezed_annotation` (and `freezed` under `dev_dependencies:`); the first model also brings
-`json_annotation` (and `json_serializable`). A domain test runs on `package:test` (RULE-03,
-RULE-60): add `test:` under the domain's `dev_dependencies:` with its first test.
+The module has one `pubspec.yaml`. The generator wrote the starting set; add the rest as your code starts importing it:
 
-```yaml
-# modules/payment/data/pubspec.yaml
-dependencies:
-  data_core:
-    path: ../../../platform/layers/data
-  domain_core:
-    path: ../../../platform/layers/domain
-  domain_payment:
-    path: ../domain
+- `platform_core` — always (domain imports `domain.dart`, data imports `platform_core.dart`);
+- `freezed_annotation` (and `freezed` in `dev_dependencies:`) with the first entity; `json_annotation` and `json_serializable` with the first model;
+- `platform_infra` for storage, a database or Dio; `drift` / `retrofit` as the data source needs.
 
-  # Add when you write the §8 storage owner (StorageManager, StorageValue):
-  # core_storage:
-  #   path: ../../../platform/infra/storage
-  # Add when you write a Retrofit data source (ApiClient, Dio) — plus `dio:`
-  # and `retrofit:` with an empty value, then run dependency_sync:
-  # core_network:
-  #   path: ../../../platform/infra/network
-```
-
-`platform_kernel` is not on the list: `execute()` / `executeSync()` already route every error
-through `ErrorHandler`, so a repository that only uses them never imports the kernel. Declare it
-only if your own code calls `ErrorHandler`, `getIt` or another kernel symbol directly.
-
-A workspace package is a `path:` dependency and has no version. An external one (`dio`,
-`retrofit`, `freezed_annotation`, `test`) is written with an empty value — its version lives in `pubspec_dependencies.yaml`, and
-`dart tools/dependency_sync.dart` writes it in.
-
-> [!WARNING]
-> Pub Workspaces share one `package_config.json`, so an **undeclared** dependency still compiles.
-> It is still wrong: the package breaks the moment it is extracted, and the dependency graph lies.
-> Put production dependencies in `dependencies`, not `dev_dependencies`. Verify with:
->
-> ```bash
-> dart tools/unused_checker/check_unused_packages.dart
-> ```
+Write a third-party entry with an empty value and let `dart tools/dependency_sync.dart` fill in the catalog version (RULE-74). A workspace package is a `path:` dependency. `arch_check` R5 fails on an import that is not declared, and `check_unused_packages` fails on a declaration nothing imports (RULE-06).
 
 Then regenerate:
 
 ```bash
+flutter pub get
 dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/payment/domain/lib
-dart tools/barrel_generator/generate.dart modules/payment/data/lib
 flutter analyze
 ```
 
-## 11. Consume it from a feature
+## 11. Use it from the screen
 
-A feature reaches this capability through the **use case**, never through `data_payment` —
-`arch_check` R3 forbids a feature importing a `data_*` package. The data package still ships:
-each `generate.dart` run added its layer to the module's entry in every `app_manifest.yaml`
-(`- { id: payment, layers: [feature, data, domain] }` once all three exist; the order inside
-`layers:` does not matter), and DI registers `PaymentRepositoryImpl` as `IPaymentRepository` from
-there.
-
-**1. Generate the feature** for the same module. [`01_new_feature.md`](01_new_feature.md) walks
-through a feature with `profile`; everything there applies with `payment` substituted:
-
-```bash
-dart tools/module_generator/generate.dart 1 payment "" 1 1   # Provider + stack route; "" 2 1 for BLoC
-```
-
-**2. Declare the domain** in the feature's `pubspec.yaml`, next to what the generator wrote, then
-run `flutter pub get`. The generated controller imports `domain_core` for its placeholder
-`Result`; once your code no longer imports it, drop that line too, or `check_unused_packages`
-fails:
-
-```yaml
-# modules/payment/feature/pubspec.yaml
-dependencies:
-  domain_payment:
-    path: ../domain
-```
-
-**3. Inject the use case** through the controller's constructor. Injectable resolves it because
-`domain_payment`'s DI module registers every `@injectable` use case — no `getIt` call in the
-controller:
+Inside a module the feature layer reaches the domain through the use case, never through `src/data/` (R3). Inject the use case in the controller's constructor. Injectable resolves it from the module's own registrations:
 
 ```dart
-// modules/payment/feature/lib/src/provider/payment_provider.dart
-import 'package:domain_payment/domain_payment.dart';
-import 'package:injectable/injectable.dart';
-import 'package:provider_state_management/provider_state_management.dart';
-
+// modules/payment/lib/src/feature/provider/payment_provider.dart
 @injectable
 class PaymentProvider extends BaseProvider<PaymentEntity> {
   PaymentProvider(this._chargeUseCase);
@@ -448,76 +218,9 @@ class PaymentProvider extends BaseProvider<PaymentEntity> {
 }
 ```
 
-`executeOperation` unwraps the `Result` and drives the loading / error / success states. A BLoC
-takes the use case the same way (`PaymentBloc(this._chargeUseCase) : super(...)`) and settles it
-with `emitResult` (`BlocResultMixin`); only a bloc with its own Freezed state unwraps the `Result`
-by hand — see [`03_state_management.md`](03_state_management.md) § 7.
+The route keeps creating the controller with `getIt<PaymentProvider>()` ([`03_state_management.md`](03_state_management.md)). After you change the constructor, update the generated tests: build the controller from the use case over a hand-written fake of `IPaymentRepository` (RULE-61), as [`auth_provider_test.dart`](../../../modules/auth/test/feature/auth_provider_test.dart) does, and test the repository with a fake data source.
 
-**4. Update the generated tests.** They build `PaymentProvider()` (or `PaymentBloc()`) with no
-argument, so `flutter analyze` now reports an error in both, and the generated provider test
-asserts the placeholder `initialize()` that step 3 replaced. Build the controller from the use
-case over a hand-written fake of `IPaymentRepository` (RULE-61) — the way
-`modules/auth/feature/test/auth_provider_test.dart` does — and give the page test a controller
-that already holds data, since the page renders its body only then:
-
-```dart
-// modules/payment/feature/test/fake_payment_repository.dart
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_payment/domain_payment.dart';
-
-class FakePaymentRepository implements IPaymentRepository {
-  Result<PaymentEntity> chargeResult = const Result.success(
-    PaymentEntity(id: 'p1', amountCents: 500),
-  );
-
-  @override
-  Future<Result<PaymentEntity>> charge(ChargeParams params) async =>
-      chargeResult;
-
-  @override
-  Result<void> clearPendingCharge() => const Result.success();
-}
-```
-
-```dart
-// modules/payment/feature/test/payment_provider_test.dart
-import 'package:domain_payment/domain_payment.dart';
-import 'package:feature_payment/feature_payment.dart';
-import 'package:flutter_test/flutter_test.dart';
-
-import 'fake_payment_repository.dart';
-
-void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('charge settles into success with the payment', () async {
-    final provider = PaymentProvider(ChargeUseCase(FakePaymentRepository()));
-    addTearDown(provider.dispose);
-
-    await provider.charge(const ChargeParams(amountCents: 500));
-
-    expect(provider.isSuccess, isTrue);
-    expect(provider.data?.amountCents, 500);
-  });
-}
-```
-
-In `payment_page_test.dart`, create the provider with `PaymentProvider(ChargeUseCase(FakePaymentRepository()))`,
-`await provider.charge(...)` before pumping, and pass that instance to the `ChangeNotifierProvider`. The generated page test also declares a `_FailingProvider extends PaymentProvider` for its failing-load case; it needs the same constructor argument now, so give it a constructor that passes `ChargeUseCase(FakePaymentRepository())` to `super` (its own `initialize()` still forces the failure). Keep that case: it is what proves a failed load shows `somethingWentWrong` and not the diagnostic.
-
-**5. Regenerate** — the controller's constructor changed, so its DI registration did too:
-
-```bash
-dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/payment/feature/lib
-flutter analyze
-dart tools/arch_check/check.dart
-dart tools/unused_checker/check_unused_packages.dart
-```
-
-The route keeps creating the controller exactly as in
-[`01_new_feature.md`](01_new_feature.md) §5 — `getIt<PaymentProvider>()` at route level, which
-now builds the whole chain: provider ← use case ← `IPaymentRepository` ← data sources.
+Another module that needs this capability depends on `payment` and uses a contract exported from `lib/payment.dart` ([`10_cross_feature.md`](10_cross_feature.md)). It cannot import your `src/domain/`.
 
 ---
 
@@ -525,45 +228,40 @@ now builds the whole chain: provider ← use case ← `IPaymentRepository` ← d
 
 ```bash
 flutter analyze                                       # No issues found!
-grep -rn "package:flutter" modules/payment/domain/lib # no output: the domain is pure Dart
-dart tools/arch_check/check.dart                      # ✅ All architecture rules hold … (R2 pure domain, R3 no feature → data import, R5 declared deps)
-dart tools/unused_checker/check_unused_packages.dart  # ✅ Success! No unused packages found …
-cd apps/mobile && flutter test test/di_smoke_test.dart   # builds every lazy singleton and every @injectable factory, naming the one that fails
+dart tools/arch_check/check.dart                      # R2 pure domain, R3 layer direction, R5 declared deps
+dart tools/unused_checker/check_unused_packages.dart  # no unused packages
+cd modules/payment && flutter test                    # domain, data and feature tests
+cd apps/mobile && flutter test test/di_smoke_test.dart   # the chain provider <- use case <- repository builds
 ```
 
-The smoke test is the proof that the chain resolves: it builds `PaymentRepositoryImpl` (a lazy singleton) and every `@injectable` use case and controller from the app's real generated graph, so a dependency no composed module provides fails there, by type. A factory with a non-nullable `@factoryParam` cannot be built without its screen and is listed in the test's `_factoriesNeedingArguments` with the reason.
-
-Test the repository with a hand-written fake data source (RULE-61), as the tutorial's `notes_repository_impl_test.dart` does: one test that maps models to entities, one where the data source throws and the repository returns a `Failure`.
+The smoke test builds every lazy singleton and every `@injectable` factory from the app's real graph, so a dependency no composed module provides fails there, by type.
 
 Review checklist:
 
-- [ ] Domain imports no Flutter / Dio / Retrofit
+- [ ] The domain imports no Flutter, Dio, Drift or Retrofit
 - [ ] Entity is Freezed with `const Class._()`
-- [ ] Repository interface in domain, implementation in data
-- [ ] UseCase is `@injectable`, returns `Result<T>`, dependencies via constructor
-- [ ] Model has `.toEntity()` and `implements BaseModel<E>`
-- [ ] DataSource returns Models, exposes no generated types, directory is `data_sources/`
-- [ ] RepositoryImpl extends `BaseRepository`, uses `execute()` / `executeSync()`
-- [ ] Errors go through `ErrorHandler.handleError` — no `AppFailure.fromException()`, no escaping `throw`
-- [ ] Storage owner is a singleton with `@PostConstruct(preResolve: true)`, keys in `utils/`
-- [ ] Every dependency declared explicitly and in the right section
+- [ ] Repository interface in the domain, implementation in the data layer
+- [ ] UseCase is `@injectable`, returns `Result<T>`, dependencies by constructor
+- [ ] Model has `toEntity()` and `implements BaseModel<E>`
+- [ ] DataSource returns models, exposes no generated type, folder is `data_sources/`
+- [ ] RepositoryImpl extends `BaseRepository` and uses `execute()` / `executeSync()`
+- [ ] No `AppFailure.fromException()`, no `throw` leaving the data layer
+- [ ] Every dependency declared in the right section
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |:--|:--|:--|
-| `Undefined name 'PaymentEntity'` in the data or feature package | The domain barrel does not export the new file yet | Run the barrel generator for `modules/payment/domain/lib` after `build_runner` (step 10) |
-| `arch_check` R2 fails | A domain file or its pubspec names Flutter, Dio, Retrofit, a `core_*` package or any workspace package but `domain_core` and its own domain | Move that code to the data or feature layer (step 2) |
+| `arch_check` R2 fails | A domain file imports Flutter, Dio, a `platform_*` library other than `domain.dart`, or the data layer | Move that code to the data or feature layer (step 2) |
+| `arch_check` R3 fails | The feature layer imports `src/data/` or the reverse | Go through a use case and a repository interface (step 11) |
 | `arch_check` R5 fails, or `check_unused_packages` reports an entry | A dependency is imported but not declared, or declared but unused | Declare it under `dependencies:`, or drop it (step 10) |
-| A `401` or network error crashes the screen | Something threw past the repository | Wrap the call in `execute()` (step 9) |
-| A release build shows *"Unknown error occurred"* for every Firebase error | `ErrorHandler` has no Firebase branch | Register an `ErrorClassifier` (step 9) |
-| `IPaymentRepository is not registered` at boot | `data_payment` is not composed into the app, or codegen is stale | Check the module's `layers:` in `app_manifest.yaml`, `composer sync`, then `build_runner` |
+| A `401` or a network error crashes the screen | Something threw past the repository | Wrap the call in `execute()` (step 9) |
+| A release build shows *"Unknown error occurred"* for Firebase errors | `ErrorHandler` has no Firebase branch | Register an `ErrorClassifier` (step 9) |
+| `IPaymentRepository is not registered` at boot | The module is not composed into the app, or codegen is stale | Check `apps/<id>/lib/di/injection.dart` and the app pubspec, then `build_runner` ([`05_di.md`](05_di.md)) |
 
 ## Related
 
-- Rules: RULE-03 (pure domain), RULE-06 (declared dependencies), RULE-40 (`data_sources/`), RULE-41 (models, not entities), RULE-42 (`execute()`), RULE-43 (`ErrorHandler`), RULE-44 / RULE-45 (storage ownership), RULE-49 (entities and use cases), RULE-61 (hand-written fakes), RULE-78 (the `I` prefix) — [`../reference/01_rules.md`](../reference/01_rules.md)
-- [`01_new_feature.md`](01_new_feature.md) — the feature side in full (routes, localisation, navigator)
-- [`06_storage.md`](06_storage.md) — key-value storage in depth
-- [`07_database.md`](07_database.md) — relational data with Drift
-- [`08_networking.md`](08_networking.md) — Dio, Retrofit, interceptors
+- Rules: RULE-03 (pure domain), RULE-06 (declared dependencies), RULE-40 (`data_sources/`), RULE-41 (models, not entities), RULE-42 (`execute()`), RULE-43 (`ErrorHandler`), RULE-49 (entities and use cases), RULE-61 (hand-written fakes), RULE-78 (the `I` prefix) — [`../reference/01_rules.md`](../reference/01_rules.md)
+- [`01_new_feature.md`](01_new_feature.md) — the screen side of a module
+- [`06_storage.md`](06_storage.md) · [`07_database.md`](07_database.md) · [`08_networking.md`](08_networking.md)
 - [`../architecture/03_domain.md`](../architecture/03_domain.md) · [`../architecture/04_data.md`](../architecture/04_data.md)

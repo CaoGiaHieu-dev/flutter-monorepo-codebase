@@ -1,127 +1,51 @@
-// composer:managed:imports — generated from app_manifest.yaml
-import 'package:bloc_state_management/di/module.module.dart';
-import 'package:core_base_ui/di/module.module.dart';
-import 'package:core_common/core_common.dart';
-import 'package:core_database/di/module.module.dart';
-import 'package:core_di/di/module.module.dart';
-import 'package:core_network/di/module.module.dart';
-import 'package:core_notifications/di/module.module.dart';
-import 'package:core_storage/di/module.module.dart';
-import 'package:data_auth/di/module.module.dart';
-import 'package:data_cache/di/module.module.dart';
-import 'package:data_core/di/module.module.dart';
-import 'package:domain_auth/di/module.module.dart';
-import 'package:domain_cache/di/module.module.dart';
-import 'package:domain_core/di/module.module.dart';
-import 'package:feature_auth/di/module.module.dart';
-import 'package:feature_dashboard/di/module.module.dart';
-import 'package:feature_home/di/module.module.dart';
-import 'package:feature_onboarding/di/module.module.dart';
-import 'package:feature_settings/di/module.module.dart';
-import 'package:feature_splash/di/module.module.dart';
+import 'package:auth/di/module.module.dart';
+import 'package:cache/di/module.module.dart';
+import 'package:dashboard/di/module.module.dart';
+import 'package:home/di/module.module.dart';
 import 'package:injectable/injectable.dart';
-import 'package:platform_app_shell/di/module.module.dart';
-import 'package:platform_shell_adapters/di/module.module.dart';
-import 'package:provider_state_management/di/module.module.dart';
+import 'package:onboarding/di/module.module.dart';
+import 'package:platform_core/platform_core.dart';
+import 'package:platform_infra/di/module.module.dart';
+import 'package:platform_notifications/di/module.module.dart';
+import 'package:platform_shell/di/module.module.dart';
+import 'package:platform_ui/di/module.module.dart';
+import 'package:settings/di/module.module.dart';
+import 'package:splash/di/module.module.dart';
 
 import 'injection.config.dart';
 
-// composer:end:imports
+// The packages this app composes, in the order their DI modules run. An
+// eager `@Singleton` may only depend on a type an earlier module registers;
+// test/di_smoke_test.dart boots this list and fails on a wrong order.
+// Add a module: depend on it in pubspec.yaml, import its
+// `di/module.module.dart` here and add it to `_modulesAfter`.
 
-// Dependency injection for the `mobile` app.
-//
-// **The two marked regions are generated** — the imports and the module lists
-// with the `configureDependencies` entry point — from
-// `apps/mobile/app_manifest.yaml` by:
-//
-//   dart tools/composer/composer.dart sync --app mobile
-//
-// Outside them there is only this comment, so there is nothing to keep in step
-// by hand: edit the manifest instead, and `composer verify` fails CI if a region
-// has drifted from it or code appears outside them. Getting a module list wrong fails at boot with
-// `"<Type> is not registered"`, which `flutter analyze` cannot see.
-//
-// Group order is load-bearing and is declared in the manifest's `di_groups`:
-// `configureDependencies()` initialises modules in exactly that sequence, and
-// an eager `@Singleton` may only depend on a type registered by an earlier
-// group (RULE-13 in docs/en/reference/01_rules.md; test/di_smoke_test.dart
-// proves it).
-
-// composer:managed:modules — generated from app_manifest.yaml
-const _coreModules = [
-  ExternalModule(CoreCommonPackageModule),
-  ExternalModule(CoreNetworkPackageModule),
-  ExternalModule(CoreStoragePackageModule),
-  ExternalModule(CoreDatabasePackageModule),
-  ExternalModule(CoreDiPackageModule),
+/// Registered before this app's own `lib/` code: mechanism only.
+const _modulesBefore = [
+  ExternalModule(PlatformCorePackageModule),
+  ExternalModule(PlatformInfraPackageModule),
 ];
 
-const _notificationsModules = [
-  ExternalModule(CoreNotificationsPackageModule),
+/// Registered after it, in this order.
+const _modulesAfter = [
+  ExternalModule(PlatformNotificationsPackageModule),
+  ExternalModule(PlatformShellPackageModule),
+  ExternalModule(PlatformUiPackageModule),
+  ExternalModule(AuthPackageModule),
+  ExternalModule(CachePackageModule),
+  ExternalModule(HomePackageModule),
+  ExternalModule(SettingsPackageModule),
+  ExternalModule(OnboardingPackageModule),
+  ExternalModule(SplashPackageModule),
+  ExternalModule(DashboardPackageModule),
 ];
 
-const _shellModules = [
-  ExternalModule(PlatformShellAdaptersPackageModule),
-  ExternalModule(PlatformAppShellPackageModule),
-];
-
-const _uiModules = [
-  ExternalModule(CoreBaseUiPackageModule),
-];
-
-const _domainModules = [
-  ExternalModule(DomainCorePackageModule),
-  ExternalModule(DomainAuthPackageModule),
-  ExternalModule(DomainCachePackageModule),
-];
-
-const _dataModules = [
-  ExternalModule(DataCorePackageModule),
-  ExternalModule(DataAuthPackageModule),
-  ExternalModule(DataCachePackageModule),
-];
-
-const _featureModules = [
-  ExternalModule(FeatureAuthPackageModule),
-  ExternalModule(FeatureHomePackageModule),
-  ExternalModule(FeatureSettingsPackageModule),
-  ExternalModule(FeatureOnboardingPackageModule),
-  ExternalModule(FeatureSplashPackageModule),
-  ExternalModule(FeatureDashboardPackageModule),
-];
-
-const _otherModules = [
-  ExternalModule(ProviderStateManagementPackageModule),
-  ExternalModule(BlocStateManagementPackageModule),
-];
-
-const _externalModulesBefore = [..._coreModules];
-const _externalModulesAfter = [
-  ..._notificationsModules,
-  ..._shellModules,
-  ..._uiModules,
-  ..._domainModules,
-  ..._dataModules,
-  ..._featureModules,
-  ..._otherModules,
-];
-
-/// Boots the dependency graph: every module of `_externalModulesBefore`, then
-/// the `after` groups in manifest order, for [environment] — by default the
-/// flavor this build is.
-///
-/// A class the graph builds injects the profile sections it reads
-/// (`NetworkProfile`, `LocaleProfile`, ...). `runShellApp` registers the app's
-/// own before this runs; `registerProfileDefaults` then adds the template's
-/// default for any section still missing, so a graph booted without a profile
-/// completes instead of throwing `"<Section> is not registered"`.
-///
-/// [locator] is where the graph registers — `getIt`, always, in a real boot. A
-/// test passes a `FactoryRecorder` (platform_app_shell) wrapped around `getIt`
-/// to watch the factories go by and build each one.
+/// Builds the dependency graph for [environment] — by default the flavor
+/// this build is. [locator] is `getIt` in a real boot; a test may pass a
+/// `FactoryRecorder` (platform_shell) wrapped around it.
 @InjectableInit(
-  externalPackageModulesBefore: _externalModulesBefore,
-  externalPackageModulesAfter: _externalModulesAfter,
+  externalPackageModulesBefore: _modulesBefore,
+  externalPackageModulesAfter: _modulesAfter,
 )
 Future<void> configureDependencies({
   String? environment,
@@ -134,8 +58,7 @@ Future<void> configureDependencies({
   await target.init(environment: env);
 }
 
-/// Reset all dependencies (useful for testing)
+/// Resets every registration (tests).
 Future<void> resetDependencies() async {
   await getIt.reset();
 }
-// composer:end:modules

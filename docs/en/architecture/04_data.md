@@ -1,161 +1,70 @@
-# Data Layer
+# Data layer
 
-**What this answers:** how `modules/*/data` fulfils the repository contracts declared by Domain — where models, data sources and error handling live, and which boundaries this layer must not leak across.
-
-**After reading you can:** implement a repository that returns `Result<T>` without writing a single `try/catch`, decide whether a value belongs in a Model or an Entity, and know exactly which types are allowed to appear in a data source's signature.
+The data layer implements the repository interfaces the domain declares. It talks to the network, storage and database, and turns what they return into domain entities. It lives in `modules/<id>/lib/src/data/`. Examples: `modules/auth/lib/src/data/` (network + secure storage) and `modules/cache/lib/src/data/` (a Drift database).
 
 ---
 
-## 1. Position and responsibility
+## 1. What goes here
 
-```
-Feature (UI) ──→ Domain ←── Data
-                              ↓
-              core_network / core_storage / core_database
-```
+| Folder | Holds |
+|:--|:--|
+| `models/` | transport shapes (Freezed + JSON, or Drift rows) that map to entities with `toEntity()` |
+| `data_sources/remote/` | Retrofit APIs over the shared `Dio` |
+| `data_sources/local/` | storage or database access |
+| `repositories_impl/` | `<Name>RepositoryImpl extends BaseRepository implements I<Name>Repository` |
+| `database/` | the module's own Drift database, tables and DAOs, when it has one |
+| `di/` | `@module` classes for types injectable cannot annotate (a Retrofit API) |
+| `utils/` | endpoint paths, storage keys, constants |
 
-Data depends **inward** on Domain (to implement its interfaces) and **outward** on `platform/` infrastructure. Nothing depends on Data except the app, whose generated `lib/di/injection.dart` is the one file that imports a module package (RULE-05). A feature never imports `data_*` (RULE-04).
-
-| Job | Where |
-|:---|:---|
-| Talk to the network / DB / storage | `data_sources/` |
-| Convert wire & row formats into typed objects | `models/` |
-| Satisfy `I*Repository` from Domain | `repositories_impl/` |
-| Package-owned constants and keys | `utils/` |
+The folder is `data_sources/`, never `datasources/` (RULE-40, `arch_check` R14). The data layer imports its own domain and platform packages; it never imports its own feature (RULE-04).
 
 ---
 
-## 2. Package layout
+## 2. `BaseRepository.execute` — no `try`/`catch` in repositories
 
-```
-modules/<name>/data/
-├── lib/
-│   ├── data_<name>.dart             # the package's one barrel (generated)
-│   ├── di/
-│   │   └── module.dart              # @InjectableInit.microPackage() + any @module bindings
-│   └── src/
-│       ├── data_sources/
-│       │   ├── remote/              # Retrofit / HTTP
-│       │   └── local/               # storage / database
-│       ├── database/                # optional — this package's own Drift database
-│       │   ├── tables/              #   (data_cache: cache_database.dart, tables/, dao/)
-│       │   └── dao/
-│       ├── models/                  # DTOs with .toEntity()
-│       ├── repositories_impl/
-│       ├── session/                 # optional — core_di contract impls that are not repositories
-│       │                            #   (data_auth: AuthSessionGatewayImpl → ISessionGateway)
-│       └── utils/                   # keys, endpoints — owned by this package
-└── pubspec.yaml
-```
-
-> [!CAUTION]
-> The directory is **`data_sources/`** (snake_case, plural, underscored) — not `datasources/`. The generators and review checklist assume this spelling.
-
-Current packages:
-
-| Package | Contents |
-|:---|:---|
-| `data_core` | `BaseRepository`, `BaseModel`, `BaseRequest` |
-| `data_auth` | `UserModel`, auth data sources, `AuthRepositoryImpl` |
-| `data_cache` | `CacheDatabase` (a package-owned Drift database), `CacheEntryModel`, local data source, `CacheEntryRepositoryImpl` |
-
----
-
-## 3. `BaseRepository` — why repositories have no `try/catch`
-
-`platform/layers/data/lib/src/base_repository.dart` gives every repository two wrappers. A `RepositoryImpl` `extends BaseRepository` and calls them instead of handling errors itself.
-
-### `execute<R, T>()` — asynchronous
+Every repository extends `BaseRepository` from `platform_core`. Its `execute` runs a request, catches any exception, and returns a `Result`:
 
 ```dart
+// platform/core/lib/src/data/base_repository.dart (signature)
 Future<Result<T>> execute<R, T>(
   Future<R> Function() request, {
   T Function(R data)? mapper,
   FutureOr<void> Function(R response)? onSuccess,
   FutureOr<void> Function(R response)? onFailure,
   bool Function(R response)? successCondition,
-}) async {
-  try {
-    final response = await request.call();
-    final isSuccess = successCondition?.call(response) ?? true;
-    if (isSuccess) {
-      await onSuccess?.call(response);
-      return _toResult<R, T>(response, mapper);
-    }
-    await onFailure?.call(response);
-    // The server answered; the success condition rejected what it said.
-    // Coded apart from HTTP 5xx so a caller can tell this verdict from a
-    // transient fault: a code-500 server failure would be read by the auth
-    // gateway as "server down, keep the session".
-    return Failure(
-      ErrorHandler.responseRejectedFailure(
-        response is BaseEntity && response.hasError ? response.message : null,
-      ),
-    );
-  } catch (e) {
-    return Failure(ErrorHandler.handleError(e));
-  }
-}
+});
 ```
 
-Two type parameters, and they are not the same thing:
+- `request` — the data source call.
+- `mapper` — model to entity.
+- `successCondition` — reject a response the server sent with a 2xx but that is not a success.
+- An exception becomes `Result.failure(ErrorHandler.handleError(e))` (RULE-43). The UI never sees a throw (RULE-42).
 
-- **`R`** — what the data source hands back (a Model, a list of Models, `void`)
-- **`T`** — what Domain expects (an Entity, a list of Entities, `void`)
-- **`mapper`** — the `R → T` bridge, normally `(model) => model.toEntity()`
+`executeSync` does the same for synchronous work. Auth's repository uses `execute` for login, refresh and logout:
 
-A `null` response is a success only when `T` is nullable (`void`, `T?`) — that is how `Future<Result<void>>` operations work without ceremony — and it is never handed to `mapper`. For a non-nullable `T` it is a failure coded `ErrorCodes.EMPTY_RESPONSE`. A non-null response with no `mapper` must already be a `T`.
+```dart
+// modules/auth/lib/src/data/repositories_impl/auth_repository_impl.dart
+@LazySingleton(as: IAuthRepository)
+class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
+  AuthRepositoryImpl(this._remote, this._local);
 
-### `executeSync<R, T>()` — synchronous
+  final AuthRemoteDataSource _remote;
+  final AuthLocalDataSource _local;
 
-Same shape for local, non-async work, returning `Result<T>` directly. `onFailure` here receives the thrown `Object`, not the response.
-
-### Error conversion
-
-Both wrappers funnel every throw into `ErrorHandler.handleError(e)` from `platform_kernel` (also reachable through `core_common`'s re-export), which returns an `AppFailure`.
-
-> [!NOTE]
-> `ErrorHandler` is the only conversion point (RULE-43). There is no `AppFailure.fromException()` — do not invent one, and do not hand-roll a failure at the call site. When you must construct one explicitly, use the helpers `ErrorHandler.serverFailure(...)`, `.networkFailure(...)`, `.authFailure(...)` and so on.
-
-### What `ErrorHandler` actually recognises
-
-`platform/foundation/kernel/lib/src/error/error_handler.dart` classifies in this order: `AppException` → the registered `ErrorClassifier`s, in registration order → `SocketException` → `HttpException` → `FormatException` → the fallback. The kernel is pure Dart and names no transport type: `core_network` registers `DioFailureClassifier` (it maps `DioException`) while the `core` DI group initialises, so a Dio error is classified before any repository runs.
-
-> [!WARNING]
-> **Nothing classifies a `FirebaseException` / `FirebaseAuthException` / `PlatformException` until you register a classifier for it.** The shipped `AuthRepositoryImpl` goes through Retrofit, so this does not bite the sample — but swap its transport for the Firebase SDK and every Firebase error — wrong password, user-not-found, network-request-failed — falls through to the fallback:
->
-> ```dart
-> final failure = ServerFailure<dynamic>(
->   message: _isDebug ? error.toString() : _unknownMessage, // 'Unknown error occurred'
->   code: ErrorCodes.UNKNOWN, // 9999
-> );
-> ```
->
-> Every one of them is the same failure, so any UI that maps failures by code — such as `AuthProvider.mapAuthFailure`, which matches an `AuthFailure` with `401` — can never match. The fallback also calls `ErrorHandler.onUnclassifiedError`, which the app shell points at the optional `IErrorReporter` as a non-fatal error (RULE-67), so at least the gap is reported.
->
-> If you add a Firebase-backed repository, implement `ErrorClassifier` for its exception types and hand it to `ErrorHandler.registerClassifier` first (RULE-43). `DioFailureClassifier` in `platform/infra/network/lib/src/error/dio_failure_classifier.dart` is the model.
+  @override
+  Future<Result<void>> logout() => execute<void, void>(_local.clearUserToken);
+  // login and refreshToken: see the file
+}
+```
 
 ---
 
-## 4. Models
+## 3. Models
 
-A Model is the Data layer's own representation. It never escapes into Domain — it is converted first.
-
-### Contract
+A model is the shape on the wire or on disk. It implements `BaseModel<Entity>` and maps itself to the domain:
 
 ```dart
-// platform/layers/data/lib/src/models/base_model.dart
-abstract class BaseModel<E> {
-  /// The domain entity this model represents.
-  E toEntity();
-}
-```
-
-### A network Model
-
-`modules/auth/data/lib/src/models/user_model.dart` — Freezed + `json_serializable`:
-
-```dart
+// modules/auth/lib/src/data/models/user_model.dart
 @freezed
 abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
   const UserModel._();
@@ -175,117 +84,21 @@ abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
 }
 ```
 
-`token` is the session credential: the model carries it from the wire to `AuthRepositoryImpl`, which hands it to the local data source, and `toEntity()` leaves it out, so it never travels upward. The field names equal the JSON keys, so the sample needs no `@JsonKey`; add `@JsonKey(name: '…')` to a field when the backend spells it differently from the Dart name. Nothing in the sample writes an entity back to the API, so the model has no reverse mapping — write one when a flow needs it.
-
-### A database Model
-
-`modules/cache/data/lib/src/models/cache_entry_model.dart` — Freezed, **no** `json_serializable`:
-
-```dart
-@freezed
-abstract class CacheEntryModel
-    with _$CacheEntryModel
-    implements BaseModel<CacheEntryEntity> {
-  const CacheEntryModel._();
-
-  const factory CacheEntryModel({
-    required String key,
-    required String value,
-    required DateTime updatedAt,
-  }) = _CacheEntryModel;
-
-  factory CacheEntryModel.fromRow(CacheEntry row) {
-    return CacheEntryModel(
-      key: row.key,
-      value: row.value,
-      updatedAt: row.updatedAt,
-    );
-  }
-
-  @override
-  CacheEntryEntity toEntity() {
-    return CacheEntryEntity(key: key, value: value, updatedAt: updatedAt);
-  }
-}
-```
-
-Rows come from SQLite, not from an API, so there is no JSON contract to honour — adding `json_serializable` would be noise. Match the codegen to the source of the data, not to habit.
+The `token` stays in the data layer; the entity never carries it.
 
 ---
 
-## 5. Data sources
+## 4. Data sources
 
-### Rule 1 — return Models, never Entities
+Four rules keep them simple:
 
-Registry: RULE-41.
-
-A data source's job stops at "typed object". Mapping to Domain is the repository's job.
-
-### Rule 2 — never leak the transport type
-
-Registry: RULE-41.
-
-This is the rule that `CacheEntryModel` exists to satisfy. `modules/cache/data/lib/src/data_sources/local/cache_entry_local_data_source.dart`:
+1. **Return models, never entities.** Mapping is the repository's job.
+2. **Do not leak the transport.** No `Response`, `DioException` or Drift row type crosses into the repository's public API.
+3. **Let exceptions bubble.** `execute` catches them; a data source that catches and returns `null` hides the reason.
+4. **Storage keys belong to the module.** Declare them in the module's `utils/` and hold the value in one singleton, hydrated at startup (RULE-44, RULE-45):
 
 ```dart
-/// Signatures speak in [CacheEntryModel], never in Drift's generated row
-/// class, so Drift stays an implementation detail of `data_cache`.
-abstract class ICacheEntryLocalDataSource {
-  Future<void> save(String key, String value);
-
-  Future<CacheEntryModel?> getEntry(String key);
-}
-```
-
-The implementation converts at the boundary and takes a **narrow database handle**, not the whole database:
-
-```dart
-@LazySingleton(as: ICacheEntryLocalDataSource)
-class CacheEntryLocalDataSource implements ICacheEntryLocalDataSource {
-  CacheEntryLocalDataSource(IDatabaseHandle<CacheDatabase> handle)
-    : _dao = handle.accessor(CacheEntriesDao.new);
-
-  final CacheEntriesDao _dao;
-
-  @override
-  Future<void> save(String key, String value) => _dao.upsert(key, value);
-
-  @override
-  Future<CacheEntryModel?> getEntry(String key) async {
-    final row = await _dao.getEntry(key);
-    return row == null ? null : CacheEntryModel.fromRow(row);
-  }
-}
-```
-
-Injecting `CacheDatabase` itself would hand this class every DAO on that database; `IDatabaseHandle.accessor(...)` hands it exactly one. See [the database guide](../guides/07_database.md).
-
-### Rule 3 — let exceptions bubble
-
-Registry: RULE-42.
-
-Data sources do **not** catch. `execute()` in the repository is the single catch point; swallowing an error lower down means the repository reports success on a failed call.
-
-### Rule 4 — storage keys belong to the package that owns them
-
-Registry: RULE-44.
-
-`core_storage` provides only the mechanism. Each consumer declares its own `StorageValue`s and keeps its keys in its own `utils/`.
-
-`modules/auth/data/lib/src/utils/auth_constants.dart`:
-
-```dart
-/// Physical storage keys owned by `data_auth` — no other package reads them.
-class AuthStorageKeys {
-  AuthStorageKeys._();
-
-  static const String TOKEN = 'token';
-}
-```
-
-`modules/auth/data/lib/src/data_sources/local/auth_local_data_source.dart`:
-
-```dart
+// modules/auth/lib/src/data/data_sources/local/auth_local_data_source.dart
 @lazySingleton
 class AuthLocalDataSource {
   AuthLocalDataSource(this._storageManager);
@@ -297,137 +110,28 @@ class AuthLocalDataSource {
     AuthStorageKeys.TOKEN,
   );
 
-  /// Hydrates the cache from disk at startup, so [getUserToken] is correct from
-  /// the first read.
   @PostConstruct(preResolve: true)
   Future<void> initialize() => _token.readFromStorage();
-  // …
 }
 ```
 
-> [!CAUTION]
-> **`@lazySingleton` here is load-bearing — `@injectable` would silently break it.**
->
-> `StorageValue` keeps an in-memory cache that `initialize()` fills from disk once at boot. A factory registration builds a **new, empty** instance on every injection, so `getUserToken()` would return `null` even though the token is on disk. The pairing is: singleton registration **+** `@PostConstruct(preResolve: true)`.
-
-REST endpoints follow the same ownership rule — the same file, `auth_constants.dart`, holds `AuthApiConstants` next to `AuthStorageKeys` (a package this small keeps both in one `<owner>_constants.dart`, RULE-09), because those endpoints belong to auth and to nothing else.
+A remote data source is a Retrofit interface over the app's `Dio`, registered from a `@module` class (`modules/auth/lib/src/data/di/auth_data_di_module.dart`). Per-request options such as "no auth header" go in `@Extra` ([`../guides/08_networking.md`](../guides/08_networking.md)).
 
 ---
 
-## 6. `data_auth` — read this before copying it
+## 5. Writing a new repository
 
-`AuthRepositoryImpl` is the most-copied file in the template, so it is written the way this document describes the layer: a Retrofit data source for the network, a `StorageValue` data source for the session, `execute()` around both, and a model-to-entity mapping at the boundary. Besides `login` and `logout` it implements `refreshToken`, which the app calls at start to restore a stored session. There is no offline fallback: an app started with no network shows the login screen, and the token stays stored for the next start that can reach the server.
+1. Declare the interface in the domain ([03_domain.md](03_domain.md)).
+2. Add the model and the data source.
+3. Implement the repository with `execute`, annotated `@LazySingleton(as: I<Name>Repository)`.
+4. Run `dart run build_runner build --workspace`.
+5. Test it under `modules/<id>/test/data/` with fake data sources, as `modules/auth/test/data/auth_data_test.dart` does.
 
-```dart
-@LazySingleton(as: IAuthRepository)
-class AuthRepositoryImpl extends BaseRepository implements IAuthRepository {
-  AuthRepositoryImpl(this._remote, this._local);
-
-  final AuthRemoteDataSource _remote;
-  final AuthLocalDataSource _local;
-```
-
-The Retrofit client is built once in [`modules/auth/data/lib/di/module.dart`](../../../modules/auth/data/lib/di/module.dart) from the shared `Dio`, so the data source inherits the whole interceptor chain — auth header, 401 refresh, retry, logging — without knowing any of it exists:
-
-```dart
-@module
-abstract class AuthDataDiModule {
-  /// Builds the Retrofit client from the shared [Dio] that `core_network`
-  /// registers, so the data source inherits its interceptor chain. Built here,
-  /// not inside the repository, so a test can pass a fake in.
-  @lazySingleton
-  AuthRemoteDataSource authRemoteDataSource(Dio dio) =>
-      AuthRemoteDataSource(dio);
-}
-```
-
-Constructing it here rather than inside the repository keeps the dependency visible to the container, which is what leaves a seam for a fake in tests.
-
-> [!NOTE]
-> **Authenticating through Firebase instead?** Swap the transport inside `AuthRepositoryImpl` and keep the shape below — but register an `ErrorClassifier` for Firebase exceptions with `ErrorHandler` first (§3; `core_network`'s `DioFailureClassifier` is the model). Without one, every Firebase error becomes the same `ServerFailure(code: ErrorCodes.UNKNOWN)`.
-
-### Session persistence
-
-Both endpoints funnel through one helper, because they do the same four things:
-
-```dart
-Future<Result<UserEntity>> _authenticate(
-  Future<BaseEntity<UserModel>> Function() request, {
-  bool requiresToken = false,
-}) {
-  return execute<BaseEntity<UserModel>, UserEntity>(
-    request,
-    successCondition: (response) {
-      final user = response.data;
-      return response.isSuccess &&
-          user != null &&
-          (!requiresToken || _hasToken(user));
-    },
-    onSuccess: (response) async {
-      final user = response.data!;
-      if (_hasToken(user)) await _local.saveUserToken(user.token!);
-    },
-    mapper: (response) => response.data!.toEntity(),
-  );
-}
-
-static bool _hasToken(UserModel user) => user.token?.isNotEmpty ?? false;
-```
-
-Three details carry the weight:
-
-| Detail | Why it matters |
-|:---|:---|
-| `successCondition` | Without it, `execute` treats **any** response that did not throw as a success. An API that reports failure inside a 200 body would log the user in. A rejected response fails with `ServerFailure(code: ErrorCodes.RESPONSE_REJECTED)` — not `500` — so the session gateway treats it as the server's refusal, not an outage |
-| `onSuccess` saves the token | `NetworkConfig.getToken()` reads it back through `ISessionGateway`, which `data_auth` implements over `AuthLocalDataSource`. Skip this and no `Authorization` header is ever sent, and the 401 refresh flow in `core_network` can never trigger. A sign-in answer without a token is a failure (`requiresToken`) and stores nothing; a renewal without one keeps the stored token, because saving `null` would delete it |
-| `token` lives on `UserModel`, not `UserEntity` | A credential is something the transport hands back, not part of who the user is. It is read once here and never travels upward: `UserEntity` has no token field, and `auth_data_test.dart` checks that a sign-in stores the token while the entity comes back without it |
-
-`logout` is `execute<void, void>(_local.clearUserToken)`: clearing storage is asynchronous, so the failure of a write reaches the caller as a `Result` instead of being lost.
-
-This is what closes the loop with `core_network`'s 401 refresh interceptor. See [the networking guide](../guides/08_networking.md).
-
-## 7. Writing a new repository
-
-```dart
-@LazySingleton(as: IPaymentRepository)
-class PaymentRepositoryImpl extends BaseRepository
-    implements IPaymentRepository {
-  PaymentRepositoryImpl(this._remote);
-
-  final PaymentRemoteDataSource _remote;
-
-  @override
-  Future<Result<PaymentEntity>> charge(ChargeParams params) {
-    return execute<PaymentModel, PaymentEntity>(
-      () => _remote.charge({'amount_cents': params.amountCents}),
-      mapper: (model) => model.toEntity(),
-    );
-  }
-}
-```
-
-Checklist:
-
-- [ ] `extends BaseRepository` and uses `execute` / `executeSync` — no bare `try/catch`
-- [ ] `@LazySingleton(as: IFooRepository)` or `@Injectable(as: ...)`, bound to the **Domain interface**
-- [ ] Data sources return Models; the `mapper` converts to Entities
-- [ ] No Drift / Dio / Retrofit type appears in any public signature
-- [ ] Storage keys and endpoints live in this package's `utils/`
-- [ ] Storage-owning classes are singletons with `@PostConstruct(preResolve: true)`
-- [ ] Every package imported is declared in `pubspec.yaml` (`arch_check` R5) and every declared one is used (`dart tools/unused_checker/check_unused_packages.dart`) — RULE-06
-
-Then:
-
-```bash
-dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/<name>/data/lib
-```
+Step by step: [`../guides/02_new_domain_data.md`](../guides/02_new_domain_data.md). A database: [`../guides/07_database.md`](../guides/07_database.md).
 
 ---
 
 ## Related
 
-- [Domain layer](03_domain.md) — the interfaces implemented here
-- [Guide: new domain + data package](../guides/02_new_domain_data.md)
-- [Guide: storage](../guides/06_storage.md) · [database](../guides/07_database.md) · [networking](../guides/08_networking.md)
-- [Rules and conventions](../reference/01_rules.md)
+- [02_core.md](02_core.md#3-platform_infra--network-storage-database) — the network, storage and database mechanisms
+- [`../reference/01_rules.md`](../reference/01_rules.md) — RULE-40, RULE-42, RULE-43, RULE-44, RULE-45

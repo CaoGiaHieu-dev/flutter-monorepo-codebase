@@ -4,8 +4,8 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.13.3 <4.0.0"
-  flutter: ">=3.47.9"
+  sdk: ">=3.14.3 <4.0.0"
+  flutter: ">=3.50.3"
 
 resolution: workspace
 
@@ -13,41 +13,21 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # composer:managed:deps — generated from app_manifest.yaml
-  core_common:
-    path: ../../platform/foundation/common
-  core_network:
-    path: ../../platform/infra/network
-  core_storage:
-    path: ../../platform/infra/storage
-  core_di:
-    path: ../../platform/foundation/contracts
-  platform_shell_adapters:
-    path: ../../platform/shell/adapters
-  platform_app_shell:
-    path: ../../platform/shell/app_shell
-  core_base_ui:
-    path: ../../platform/ui/design_system
-  domain_core:
-    path: ../../platform/layers/domain
-  domain_auth:
-    path: ../../modules/auth/domain
-  data_core:
-    path: ../../platform/layers/data
-  data_auth:
-    path: ../../modules/auth/data
-  feature_auth:
-    path: ../../modules/auth/feature
-  feature_settings:
-    path: ../../modules/settings/feature
-  provider_state_management:
-    path: ../../platform/state/provider
-  bloc_state_management:
-    path: ../../platform/state/bloc
-  # composer:end:deps
+  platform_core:
+    path: ../../platform/core
+  platform_infra:
+    path: ../../platform/infra
+  platform_shell:
+    path: ../../platform/shell
+  platform_ui:
+    path: ../../platform/ui
+  auth:
+    path: ../../modules/auth
+  settings:
+    path: ../../modules/settings
 
   # External packages this app itself uses. Everything else belongs to
-  # `platform_app_shell` and the composed modules.
+  # `platform_shell` and the composed modules.
   injectable: ^3.0.0           # lib/di/injection.dart
 
 dev_dependencies:
@@ -60,10 +40,10 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_secure_storage: "11.2.0"
-  shared_preferences: "^2.5.5"
+  shared_preferences: "^2.5.6"
   flutter_lints: ^6.0.0
-  build_runner: "^2.16.0"
-  injectable_generator: "^3.1.3"
+  build_runner: "^2.16.2"
+  injectable_generator: "^3.1.4"
 
 flutter:
   uses-material-design: true

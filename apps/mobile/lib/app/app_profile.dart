@@ -1,165 +1,52 @@
-import 'package:core_common/core_common.dart';
+import 'package:platform_core/platform_core.dart';
 
-// The `facts` region below is generated from app_manifest.yaml by
-//   dart tools/composer/composer.dart sync --app mobile
-// and checked by `composer verify`: edit the manifest, never the region.
-
-// composer:managed:facts — generated from app_manifest.yaml
-const AppFacts appFacts = AppFacts(
+/// Everything this app tells the shell: what it is, where it runs, and how
+/// the shell behaves for it. `main.dart` hands it to `runShellApp`.
+const AppProfile appProfile = AppProfile(
   id: 'mobile',
   name: 'Codebase',
   flavors: {Flavor.dev, Flavor.staging, Flavor.prod},
+  // A platform missing here stops the boot (P01). Each value sets only what
+  // differs from the defaults (push and deep links on, Dart splash, phones
+  // locked to portrait, secure storage required).
   platforms: {
-    AppPlatform.android: PlatformFacts(
-      // manifest
-      runner: RunnerKind.committed,
-      // derived: capability `splash` is provided
-      splash: SplashMode.dart,
-      // default
-      orientation: OrientationPolicy.phonesPortrait,
-      // default: the committed runner registers its links
-      deepLinks: true,
-      // derived: core_notifications is composed and pushes on android
-      push: true,
-      // default
-      secureStorage: SecureStoragePolicy.required,
-    ),
-    AppPlatform.ios: PlatformFacts(
-      // manifest
-      runner: RunnerKind.committed,
-      // default: iOS keeps its native splash for the whole boot
-      splash: SplashMode.native,
-      // default
-      orientation: OrientationPolicy.phonesPortrait,
-      // default: the committed runner registers its links
-      deepLinks: true,
-      // derived: core_notifications is composed and pushes on ios
-      push: true,
-      // default
-      secureStorage: SecureStoragePolicy.required,
-    ),
-    AppPlatform.web: PlatformFacts(
-      // manifest
-      runner: RunnerKind.scaffold,
-      // derived: capability `splash` is provided
-      splash: SplashMode.dart,
-      // default
-      orientation: OrientationPolicy.phonesPortrait,
-      // derived: the address bar is the deep link; the router reads it
-      deepLinks: false,
-      // derived: no messaging service worker is shipped for web
-      push: false,
-      // default
-      secureStorage: SecureStoragePolicy.required,
-    ),
+    AppPlatform.android: PlatformFacts(),
+    // iOS keeps its native launch screen for the whole boot.
+    AppPlatform.ios: PlatformFacts(splash: SplashMode.native),
+    // Generated runners (`composer runners`): no push setup, no URL scheme;
+    // on the web the address bar is the deep link.
+    AppPlatform.web: PlatformFacts(deepLinks: false, push: false),
+    // A Linux session may run no Secret Service.
     AppPlatform.linux: PlatformFacts(
-      // manifest
-      runner: RunnerKind.scaffold,
-      // derived: capability `splash` is provided
-      splash: SplashMode.dart,
-      // default
-      orientation: OrientationPolicy.phonesPortrait,
-      // derived: a generated runner registers no URL scheme
       deepLinks: false,
-      // derived: a generated runner carries no push setup
       push: false,
-      // derived: a Linux session may run no Secret Service
       secureStorage: SecureStoragePolicy.memoryFallback,
     ),
   },
   env: [
-    // manifest
+    // Required in prod: the boot stops (P03) if the env file leaves it empty.
     EnvRule(
       key: 'BASE_URL',
       value: String.fromEnvironment('BASE_URL'),
       requiredIn: {Flavor.prod},
     ),
-    // manifest
-    EnvRule(
-      key: 'APP_NAME',
-      value: String.fromEnvironment('APP_NAME'),
-    ),
+    // Optional: the per-flavor title; `name` above when empty.
+    EnvRule(key: 'APP_NAME', value: String.fromEnvironment('APP_NAME')),
   ],
-  capabilities: {
-    // manifest (bundle `session`, expanded)
-    'session_state': CapabilityExpectation.provided(),
-    // manifest (bundle `session`, expanded)
-    'session_gateway': CapabilityExpectation.provided(),
-    // manifest (bundle `session`, expanded)
-    'session_refresh': CapabilityExpectation.provided(),
-    // manifest (bundle `session`, expanded)
-    'sign_in': CapabilityExpectation.provided(),
-    // manifest
-    'routes': CapabilityExpectation.provided(),
-    // manifest
-    'tabs': CapabilityExpectation.provided(),
-    // manifest
-    'dashboard': CapabilityExpectation.provided(),
-    // manifest
-    'entry': CapabilityExpectation.provided(),
-    // manifest
-    'post_sign_in': CapabilityExpectation.provided(),
-    // manifest
-    'splash': CapabilityExpectation.provided(),
-    // manifest
-    'tree_wrappers': CapabilityExpectation.provided(),
-    // manifest
-    'localization': CapabilityExpectation.provided(),
-    // manifest
-    'error_reporter': CapabilityExpectation.absent(
-      'no crash backend chosen: errors are printed and sent nowhere '
-      '— implement IErrorReporter in lib/app/, then declare it '
-      'provided (RULE-67)',
-    ),
-    // manifest
-    'analytics': CapabilityExpectation.absent(
-      'no analytics backend chosen: no screen events',
-    ),
-  },
+  // One decision per flavor: pin (`SslPinning.pinned(leaf, backup)`, SPKI sha256
+  // base64, a backup pin included) or say why not.
   sslPinning: SslPinningPolicy({
-    // default
     Flavor.dev: SslPinning.disabled(
-      'development flavor: local servers use self-signed '
-      'certificates',
+      'development flavor: local servers use self-signed certificates',
     ),
-    // manifest
     Flavor.staging: SslPinning.disabled(
-      'TEMPLATE PLACEHOLDER: no SPKI pins provisioned — '
-      'docs/en/guides/08_networking.md § 10',
+      'TEMPLATE PLACEHOLDER: no SPKI pins provisioned yet',
     ),
-    // manifest
     Flavor.prod: SslPinning.disabled(
-      'TEMPLATE PLACEHOLDER: no SPKI pins provisioned — '
-      'docs/en/guides/08_networking.md § 10',
+      'TEMPLATE PLACEHOLDER: no SPKI pins provisioned yet',
     ),
   }),
+  // Tuning, every section optional — type `display:` / `router:` /
+  // `locale:` / `theme:` / `network:` and the IDE lists the fields, e.g.
+  // network: NetworkProfile(connectTimeout: Duration(seconds: 10)),
 );
-// composer:end:facts
-
-/// How the shell behaves for this app — typed, const, template defaults
-/// wherever a section is left out. Facts (platforms, flavors, env,
-/// capabilities, pins) come from app_manifest.yaml, never from here.
-///
-/// The sections to tune — each documents its defaults and ranges:
-/// `display:` (`DisplayProfile` — the design artboard, the scale policy of
-/// each window class, the OS font-size cap), `router:` (`RouterProfile` —
-/// the entry-location policy, the fallback location), `locale:`
-/// (`LocaleProfile` — the languages offered, the fallback and first-launch
-/// language), `theme:` (`ThemeProfile` — the mode a first launch opens in, the
-/// palette overrides) and `network:` (`NetworkProfile` — the default HTTP
-/// client's timeouts, extra headers and redirect policy).
-///
-/// This app sets no section, so every value is the template default — the
-/// README report (§ 5) prints them. To tune one, pass it by name, for example
-/// (a shorter HTTP timeout and a wider text-scale cap):
-///
-/// ```dart
-/// const AppProfile appProfile = AppProfile(
-///   facts: appFacts,
-///   network: NetworkProfile(connectTimeout: Duration(seconds: 10)),
-///   display: DisplayProfile(textScaleMax: 3.0),
-/// );
-/// ```
-///
-/// then run `composer sync`: the report's § 5 lists the section as set.
-const AppProfile appProfile = AppProfile(facts: appFacts);

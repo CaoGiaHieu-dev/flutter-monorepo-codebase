@@ -56,7 +56,7 @@ dart tools/code_review/code_review.dart --changed
 - **Review theo thư mục**:
   ```bash
   # Chỉ review domain layer (quan trọng nhất)
-  dart tools/code_review/code_review.dart --folder modules/auth/domain
+  dart tools/code_review/code_review.dart --folder modules/auth/lib/src/domain
   ```
 - **Review các file đã dàn dựng (staged) cho commit**:
   ```bash
@@ -97,10 +97,10 @@ dart tools/code_review/code_review.dart --changed
 2.  **Review theo Tầng (hàng tuần)**:
     ```bash
     # Thứ 2: Review domain layer
-    dart tools/code_review/code_review.dart --folder modules/auth/domain --focus architecture
+    dart tools/code_review/code_review.dart --folder modules/auth/lib/src/domain --focus architecture
 
     # Thứ 4: Review data layer
-    dart tools/code_review/code_review.dart --folder modules/auth/data
+    dart tools/code_review/code_review.dart --folder modules/auth/lib/src/data
     ```
 3.  **Trước khi Release**:
     ```bash
@@ -149,12 +149,12 @@ Sử dụng checklist này để tự review code của bạn.
 
 ### 🏛️ Kiến Trúc
 - [ ] **Quy Tắc Phụ Thuộc**: Code có vi phạm quy tắc `Presentation → Domain ← Data` không?
-- [ ] **Lớp Domain Thuần Túy**: Lớp Domain có import `flutter`, `dart:ui`, `dio`, `retrofit` hay bất kỳ package `core_*` nào không? (Cấm).
+- [ ] **Lớp Domain Thuần Túy**: Lớp Domain có import `flutter`, `dart:ui`, `dio`, `retrofit` hay bất kỳ package workspace nào khác ngoài `package:platform_core/domain.dart` không? (Cấm).
 
 ### 🧬 Theo Từng Lớp
-- **Core**: Không sử dụng trực tiếp `SharedPreferences` (phải đi qua `StorageManager` + `StorageValue<T>` của `core_storage`). `platform/*` KHÔNG được phụ thuộc một package nào dưới `modules/`, cũng không được phụ thuộc `domain_core` / `data_core` ngoài bốn cạnh đã duyệt (arch_check R1, RULE-01).
+- **Core**: Không sử dụng trực tiếp `SharedPreferences` (phải đi qua `StorageManager` + `StorageValue<T>` của `platform_infra`). `platform/*` KHÔNG được phụ thuộc một package nào dưới `modules/` (arch_check R1, RULE-01).
 - **Domain**: `Entity` phải thuần túy (không có `statusCode`, `message`). `Repository` phải trả về `Future<Result<T>>`.
-- **Data**: `RepositoryImpl` phải `implement` interface từ Domain và bọc mọi lệnh gọi trong `execute()` / `executeSync()` của `BaseRepository` (`data_core`).
+- **Data**: `RepositoryImpl` phải `implement` interface từ Domain và bọc mọi lệnh gọi trong `execute()` / `executeSync()` của `BaseRepository` (`platform_core`).
 - **Presentation**: `Provider` KHÔNG được chứa controller UI. Các lệnh gọi bất đồng bộ phải dùng `executeOperation`.
 
 ### 💅 Đặt Tên & Style

@@ -1,0 +1,22 @@
+// Auto-generated exports, do not edit manually.
+export 'di/module.dart';
+export 'di/module.module.dart';
+export 'src/adapters/app_boot_storage.dart';
+export 'src/adapters/language_storage_impl.dart';
+export 'src/adapters/network_config_impl.dart';
+export 'src/adapters/theme_storage_impl.dart';
+export 'src/adapters/utils/app_boot_storage_keys.dart';
+export 'src/adapters/utils/language_storage_keys.dart';
+export 'src/adapters/utils/theme_storage_keys.dart';
+export 'src/shell/app_material_wrapper.dart';
+export 'src/shell/boot/boot_error_app.dart';
+export 'src/shell/boot/boot_stage.dart';
+export 'src/shell/bootstrap.dart';
+export 'src/shell/composition/factory_check.dart';
+export 'src/shell/main_scope.dart';
+export 'src/shell/navigation/app_router.dart';
+export 'src/shell/provider/deeplink_provider.dart';
+export 'src/shell/root_app.dart';
+export 'src/shell/shell_hooks.dart';
+export 'src/shell/widgets/navigator_wrapper_widget.dart';
+export 'src/shell/widgets/undefined_route_widget.dart';

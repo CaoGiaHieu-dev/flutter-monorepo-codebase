@@ -1,655 +1,255 @@
-<!-- translated-from: docs/en/guides/11_design_system.md@37796af -->
+<!-- translated-from: docs/en/guides/11_design_system.md@63804d7 -->
 # Hướng dẫn: Cấu hình design system
 
 ## Mục tiêu
 
-Bạn làm cho template trông giống sản phẩm *của bạn*: đổi bảng màu thương hiệu, đổi font chữ, chỉnh lại thang spacing và bo góc, dời khung thiết kế gốc, và quyết định mỗi lớp cửa sổ được scale tới đâu. Bạn cũng dàn layout cho tablet, máy gập và chia đôi màn hình, và thêm một token hoàn toàn mới đi tới widget qua `context`.
+Bạn biến template thành giao diện của sản phẩm mình: đổi palette thương hiệu, đổi typeface, chỉnh lại thang spacing và radius, dời canvas thiết kế, và quyết định mỗi window class được scale tới đâu. Bạn cũng bố cục màn hình cho tablet, foldable và chia đôi màn hình, và thêm một token mới đến được widget qua `context`.
 
 ## Điều kiện cần
 
-- Môi trường đã cài đặt xong — [`../getting-started/01_setup.md`](../getting-started/01_setup.md).
-- Đây là hướng dẫn **cấu hình**. Quy tắc *sử dụng* token trong code widget hằng ngày — cấm hardcode màu, widget dùng lại nhận giá trị đã scale — nằm ở [`09_localization_theming.md`](09_localization_theming.md).
-- `core_base_ui` và `core_responsive` chứa gì, và vì sao token ở lại `styles/`: [`../architecture/02_core.md` § 3](../architecture/02_core.md#3-core_base_ui--design-system) và [§ 5](../architecture/02_core.md#5-core_responsive--scale-theo-khung-thiết-kế-và-layout-thích-ứng-gắn-với-buildcontext).
+- Một môi trường đã cài xong — [`../getting-started/01_setup.md`](../getting-started/01_setup.md).
+- Đây là guide cấu hình. Các rule về dùng token trong code widget nằm ở [`09_localization_theming.md`](09_localization_theming.md).
+- `platform_ui` chứa gì: [`../architecture/02_core.md`](../architecture/02_core.md).
 
 ---
 
 ## 1. Tìm file cần sửa
 
-Có hai thứ khác nhau nằm trong `core_base_ui`, và nhầm lẫn giữa chúng là nguyên nhân rối phổ biến nhất.
+Mọi thứ nằm trong `platform_ui` (`platform/ui/lib/src/`). Token là các giá trị thiết kế thô; theme là phần nối đưa chúng cho Material.
 
-| | **Token** | **Theme** |
-|---|---|---|
-| Là gì | Giá trị thiết kế thô | Phần nối các giá trị đó vào Material |
-| Nằm ở | [`lib/src/styles/`](../../../platform/ui/design_system/lib/src/styles/) | [`lib/src/theme/`](../../../platform/ui/design_system/lib/src/theme/) |
-| Truy cập qua | `AppSpacing.lg(context)` | `context.colors.surface`, `Theme.of(context)` |
-| Sửa khi muốn… | đổi kích thước một khoảng cách, thêm shadow | đổi màu thương hiệu, đổi font |
+| Class | File (dưới `design_system/`) | Sở hữu |
+|:--|:--|:--|
+| `AppSpacing` | `styles/app_spacing.dart` | thang padding, margin và khoảng cách |
+| `AppRadius` | `styles/app_radius.dart` | bo góc, `BorderRadius` dựng sẵn |
+| `AppTextStyles` | `styles/app_text_styles.dart` | typography, lấy từ theme đang dùng |
+| `AppGradients` | `styles/app_gradients.dart` | gradient, lấy từ theme đang dùng |
+| `AppShadows` | `styles/app_shadows.dart` | bóng độ cao (không cần context, mục 9) |
+| `ThemeSystemExtension` | `theme/theme_system_extensions.dart` | palette: mọi token màu và giá trị `light` / `dark` của chúng |
+| `ThemeProvider` | `theme/theme_provider.dart` | dựng `ThemeData` từ palette, quản lý chuyển sáng tối |
+| `ContextExtension` | `extensions/context_extension.dart` | `context.colors`, `context.colorScheme`, `context.l10n` |
 
-| Class | File | Sở hữu |
-|---|---|---|
-| `AppSpacing` | `styles/app_spacing.dart` | thang padding / margin / khoảng cách |
-| `AppRadius` | `styles/app_radius.dart` | bo góc, kèm `BorderRadius` dựng sẵn |
-| `AppTextStyles` | `styles/app_text_styles.dart` | typography, lấy từ theme đang hoạt động |
-| `AppGradients` | `styles/app_gradients.dart` | gradient, lấy từ theme đang hoạt động |
-| `AppShadows` | `styles/app_shadows.dart` | shadow đổ bóng, tô màu bằng token `shadow` của palette (không phụ thuộc context — xem §9) |
-| `ThemeSystemExtension` | `theme/theme_system_extensions.dart` | bảng màu: có những token màu nào cùng giá trị `light` / `dark` của chúng, `toColorScheme`, `withOverrides` |
-| `ThemeProvider` | `theme/theme_provider.dart` | dựng `ThemeData` từ bảng màu, quản lý chuyển light/dark |
-| `ContextExtension` | `extensions/context_extension.dart` | ba accessor: `context.colors` (bảng màu), `context.colorScheme`, `context.l10n` |
+Token ở lại trong `styles/`, không vào `utils/`: chúng là API công khai của design system (RULE-09 cho phép).
 
-> [!NOTE]
-> **Token là ngoại lệ đã được duyệt của luật "hằng số phải nằm trong `utils/`".** Chúng ở lại `styles/` vì đây là *API công khai* của design system, được mọi feature import trực tiếp, và vì `styles/` mô tả đúng bản chất hơn hẳn cái tên chung chung `utils/`. Đừng "sửa" chỗ này ở lần dọn dẹp sau (RULE-09, [`../reference/01_rules.md`](../reference/01_rules.md)).
+| Tôi muốn đổi… | Sửa |
+|:--|:--|
+| Một màu thương hiệu | `theme/theme_system_extensions.dart`: `light` và `dark`; hoặc `ThemeProfile` của một app |
+| Thêm một slot màu | `theme/theme_system_extensions.dart` (mục 2) |
+| Typeface | `platform/ui/pubspec.yaml` (`flutter: fonts:`) và `applyFont` trong `theme/theme_provider.dart` |
+| Một bước spacing hay một bo góc | hằng `raw*` trong `styles/app_spacing.dart` hoặc `app_radius.dart` |
+| Canvas thiết kế, hoặc một window class được scale tới đâu | `DisplayProfile` của app trong `apps/<id>/lib/app/app_profile.dart` (mục 5 và 6) |
+| Bố cục trên tablet, foldable hay chia đôi màn hình | chính trang đó: `context.adaptive`, `AdaptiveLayout`, `AdaptiveSplitView`, `AdaptiveContent` (mục 7) |
+| Cả một class token mới | một file mới trong `styles/`, rồi barrel generator (mục 8) |
 
-### Tra nhanh
+## 2. Đổi palette thương hiệu
 
-| Tôi muốn đổi… | Sửa file |
-|---|---|
-| Một màu thương hiệu | `theme/theme_system_extensions.dart` → cả `light` **và** `dark` |
-| Thêm một ô màu mới | `theme/theme_system_extensions.dart`: field, constructor, `copyWith`, `lerp`, cả hai bảng màu (§2) |
-| Font chữ | `pubspec.yaml` → `flutter: fonts:` + `theme/theme_provider.dart` → `applyFont` |
-| Một cỡ chữ trong thang | `theme/theme_provider.dart` → khối `copyWith` của `textTheme` |
-| Một bước spacing | `styles/app_spacing.dart` → hằng số `raw*` |
-| Một mức bo góc | `styles/app_radius.dart` → hằng số `raw*` |
-| Một gradient | danh sách màu trong `theme/theme_system_extensions.dart` (§9) |
-| Một shadow | `styles/app_shadows.dart`; màu của nó là token `shadow` của palette |
-| Khung thiết kế gốc | `DisplayProfile.designSize` của app, trong `apps/<id>/lib/app/app_profile.dart` (§6) |
-| Một lớp cửa sổ được scale tới đâu (bound, profile) | `DisplayProfile.scale` của app, trong `apps/<id>/lib/app/app_profile.dart` — shell biến nó thành các profile của `ResponsiveInit` trong `platform/shell/app_shell/lib/src/main_scope.dart` (§6) |
-| Layout trên tablet, máy gập hay chia đôi màn hình | chính page đó — `context.adaptive`, `AdaptiveLayout`, `AdaptiveSplitView`, `AdaptiveContent` (§7) |
-| Thêm hẳn một class token mới | file mới trong `styles/`, rồi chạy barrel generator |
+Màu được giao dưới dạng `ThemeExtension` của Flutter, nên chúng lật theo sáng tối và chuyển mượt giữa hai bên. `ThemeSystemExtension` khai báo một `final Color` cho mỗi token (`primary`, `primaryContainer`, `secondary`, `background`, `surface`, `textPrimary`, … viền, màu trạng thái, `shadow`, `scrim`, danh sách gradient).
 
-## 2. Đổi bảng màu thương hiệu
+**Chỉ đổi màu?** Sửa giá trị hex của cả hai palette, `light` và `dark`, trong `theme/theme_system_extensions.dart`, rồi hot-restart. Luôn sửa cả hai, nếu không dark mode giữ palette mẫu. Cách này đổi palette của template cho mọi app.
 
-Màu được cung cấp dưới dạng [`ThemeExtension`](https://api.flutter.dev/flutter/material/ThemeExtension-class.html) của Flutter — đó là lý do chúng tự đổi theo light/dark và chuyển màu mượt giữa hai chế độ.
-
-### Xác định có cần ô màu mới không
-
-Mở [`theme/theme_system_extensions.dart`](../../../platform/ui/design_system/lib/src/theme/theme_system_extensions.dart). `ThemeSystemExtension` khai báo mọi màu mà app có thể yêu cầu, mỗi token một `final Color`:
+**Một app có thương hiệu riêng?** Ghi đè token trong profile của nó; không đụng gì dưới `platform/`:
 
 ```dart
-// platform/ui/design_system/lib/src/theme/theme_system_extensions.dart
-class ThemeSystemExtension extends ThemeExtension<ThemeSystemExtension> {
-  // …
-  // Core colors
-  final Color primary;
-  final Color primaryContainer;
-  final Color secondary;
-  final Color secondaryContainer;
-
-  // Backgrounds & Surfaces
-  final Color background;
-  final Color surface;
-  final Color surfaceVariant;
-
-  // Texts
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textDisabled;
-  final Color textInverse;
-  // …viền, màu trạng thái, shadow, scrim, danh sách gradient
-}
-```
-
-**Chỉ đổi màu?** Nhảy sang *Sửa giá trị* — các token đã có sẵn.
-
-**Thêm token mới** (ví dụ `brandAccent`)? Hãy sửa các chỗ sau, đều trong `theme_system_extensions.dart`:
-
-1. Field `final Color brandAccent;` và mục `required this.brandAccent` trong constructor.
-2. Một tham số và một dòng `brandAccent` trong `copyWith`, và dòng `brandAccent: Color.lerp(brandAccent, other.brandAccent, t)!` trong `lerp`.
-3. Một giá trị trong **cả** `light` lẫn `dark`.
-
-Khi đó `context.colors.brandAccent` dùng được ngay, vì `context.colors` trả về chính đối tượng extension. Hai việc tiếp theo là tuỳ chọn: ánh xạ nó sang một ô `ColorScheme` trong `toColorScheme` khi các component Material cần đọc nó, và, khi app được phép ghi đè nó, thêm nó vào `PaletteToken` (`platform/foundation/kernel/lib/src/profile/theme_profile.dart`) và vào `copyWith` trong `withOverrides`.
-
-> [!WARNING]
-> Quên dòng trong `lerp` vẫn biên dịch bình thường nhưng làm hỏng *hiệu ứng chuyển* theme — màu mới sẽ nhảy giật thay vì chuyển mượt khi người dùng đổi light/dark. Thiếu dòng trong `copyWith` thì token lặng lẽ bị rơi khỏi phần ghi đè của app.
-
-### Sửa giá trị
-
-Cả hai bảng màu là field `static final` trong [`theme/theme_system_extensions.dart`](../../../platform/ui/design_system/lib/src/theme/theme_system_extensions.dart):
-
-```dart
-// platform/ui/design_system/lib/src/theme/theme_system_extensions.dart
-/// Light theme palette.
-static final ThemeSystemExtension light = const ThemeSystemExtension(
-  primary: Color(0xff0A7E8C),
-  primaryContainer: Color(0xff7C3AED),
-  secondary: Color(0xff1E293B), // iOS slate secondary
-  secondaryContainer: Color(0xffF1F5F9), // iOS slate container
-  background: Color(0xffF8FAFC), // Light iOS layout background
-  surface: Color(0xffFFFFFF), // Frosted glass layout surface
-  surfaceVariant: Color(0xffF1F5F9),
-  textPrimary: Color(0xff0F172A),
-  // …
-);
-
-/// Dark theme palette.
-static final ThemeSystemExtension dark = const ThemeSystemExtension(
-  primary: Color(0xff22D3EE),
-  primaryContainer: Color(0xffA78BFA),
-  secondary: Color(0xff94A3B8),
-  secondaryContainer: Color(0xff1E293B),
-  background: Color(0xff0B0F19), // Dark iOS midnight background
-  surface: Color(0xff151F32), // Glassmorphism dark card surface
-  surfaceVariant: Color(0xff1E293B),
-  textPrimary: Color(0xffF8FAFC),
-  // …
-);
-```
-
-Đổi mã hex, lưu, hot-restart. **Luôn sửa cả hai** — chỉ sửa light sẽ để chế độ dark giữ nguyên bảng màu mẫu.
-
-Cách đó sửa bảng màu của **template**, cho mọi app. Muốn cho **một** app nhận diện riêng, hãy ghi đè token trong profile của nó — `lib/app/app_profile.dart`, không sửa gì dưới `platform/`:
-
-```dart
+// apps/<id>/lib/app/app_profile.dart
 theme: ThemeProfile(
-  mode: ThemeModeSetting.dark,                       // chế độ lần chạy đầu mở ra
+  mode: ThemeModeSetting.dark,                       // lần chạy đầu mở bằng chế độ này
   light: {PaletteToken.primary: 0xFF1D4ED8},
   dark: {PaletteToken.primary: 0xFF60A5FA},
 ),
 ```
 
-Mọi token màu của `PaletteToken` (`primary`, `background`, các màu chữ, `success`, `error` …) đều ghi đè được; `ThemeProvider` dựng cả hai palette một lần (`withOverrides`) và suy ra `ColorScheme` cùng extension từ kết quả, nên `context.colors.primary`, `Theme.of(context).colorScheme.primary` và các gradient khớp nhau. `textPrimary` đi tới cả 15 style của text theme (theme được tô màu trước, rồi mới scale cỡ chữ), nên một override hiện ra ở mọi `Text` lấy style từ theme. `shadow` và `scrim` không ghi đè được — `AppShadows` không phụ thuộc context và scrim là màu đen có alpha một cách có chủ đích — còn gradient suy ra từ `primary` và `primaryContainer`. Chạy `composer sync` sau khi sửa để báo cáo trong README của app liệt kê section đó là đã đặt ([`13_app_composition.md`](13_app_composition.md)).
+Mọi màu trong `PaletteToken` đều ghi đè được. `ThemeProvider` dựng cả hai palette một lần rồi suy ra `ColorScheme` và extension từ kết quả, nên `context.colors.primary` và `Theme.of(context).colorScheme.primary` khớp nhau. `shadow` và `scrim` không ghi đè được, còn gradient suy từ `primary` và `primaryContainer`.
 
-### Đọc màu trong widget
+**Thêm một token** (giả sử `brandAccent`): trong `theme_system_extensions.dart` thêm field `final Color brandAccent;` cùng mục constructor, một dòng trong `copyWith`, một dòng `Color.lerp` trong `lerp`, và một giá trị ở cả `light` lẫn `dark`. `context.colors.brandAccent` khi đó dùng được. Để app ghi đè được, thêm nó vào `PaletteToken` (`platform/core/lib/src/kernel/profile/theme_profile.dart`) và vào `withOverrides`.
 
-```dart
-// qua extension ở platform/ui/design_system/lib/src/extensions/context_extension.dart
-Container(
-  color: context.colors.surface,
-  child: Text(
-    context.l10nHome.userLoggedIn, // getter đã dịch của feature — không bao giờ là chuỗi cứng
-    style: TextStyle(color: context.colors.textPrimary),
-  ),
-)
-```
+> [!WARNING]
+> Thiếu mục `lerp` thì vẫn compile nhưng màu mới nhảy ngay thay vì mờ dần khi đổi theme. Thiếu mục `copyWith` thì token âm thầm rơi khỏi phần ghi đè của app.
 
-> [!NOTE]
-> `context.colors` đọc `ThemeSystemExtension`; `context.colorScheme` đọc `ColorScheme` của Material. Hai bên khớp nhau: `ThemeSystemExtension.toColorScheme` dựng mọi ô của scheme từ một token palette, nên không màu `ColorScheme.light()` mặc định nào lọt ra màn hình. Hãy ưu tiên `context.colors.*`, vì nó gọi đúng tên token bạn muốn; chỉ dùng `colorScheme` khi cần nói chuyện với một component Material bằng chính thuật ngữ của nó.
+Đọc màu trong widget bằng `context.colors.surface`. Ưu tiên `context.colors.*`, nó gọi đúng tên token bạn muốn; `context.colorScheme` dùng khi nói chuyện với một component Material theo ngôn ngữ của nó.
 
-## 3. Đổi font chữ
+## 3. Đổi typeface
 
-Typography được dựng một lần cho mỗi theme trong [`theme/theme_provider.dart`](../../../platform/ui/design_system/lib/src/theme/theme_provider.dart), rồi mới được scale.
-
-### Đổi font family
-
-Font chữ — Plus Jakarta Sans — được **đóng gói sẵn** trong `core_base_ui`, mỗi độ đậm một file dưới cùng một family:
-
-```yaml
-# platform/ui/design_system/pubspec.yaml
-  fonts:
-    - family: PlusJakartaSans
-      fonts:
-        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Bold.ttf
-          weight: 700
-```
-
-Theme áp family đó cho toàn bộ thang chữ. `FontFamily.plusJakartaSans` do `flutter_gen` sinh ra (`lib/src/gen/fonts.gen.dart`) với giá trị `packages/core_base_ui/PlusJakartaSans` — font khai báo trong một package chỉ phân giải được dưới tên đó:
+Typography được dựng một lần cho mỗi theme trong `theme/theme_provider.dart`, rồi được scale. Typeface, Plus Jakarta Sans, được bundle trong `platform_ui`: mỗi weight một file dưới cùng một family, trong `platform/ui/assets/fonts/plus_jakarta_sans/`, khai báo trong `platform/ui/pubspec.yaml`. `FontFamily.plusJakartaSans` do `flutter_gen` sinh (`lib/src/design_system/gen/fonts.gen.dart`) với tiền tố `packages/` và tên package: font do package khai báo chỉ resolve dưới tên có tiền tố đó.
 
 ```dart
-// platform/ui/design_system/lib/src/theme/theme_provider.dart
-// The type scale's sizes. A Material 3 `ThemeData().textTheme` carries
-// colours only — its sizes are merged in later, when MaterialApp
-// …
+// platform/ui/lib/src/design_system/theme/theme_provider.dart
 final geometry = Typography.material2021().englishLike;
 
-// …
 TextTheme applyFont(TextTheme colors) =>
     geometry.merge(colors).apply(fontFamily: FontFamily.plusJakartaSans);
-
-final defaultTheme = applyFont(
-  brightness == Brightness.dark
-      ? ThemeData.dark().textTheme
-      : ThemeData.light().textTheme,
-);
 ```
 
-**Vì sao đóng gói, không dùng `google_fonts`.** `google_fonts` đăng ký mỗi *độ đậm* thành một family riêng, nên một style đổi độ đậm về sau — `copyWith(fontWeight: FontWeight.bold)`, như tiêu đề app bar đang làm — vẫn giữ file nét thường và engine tự giả lập nét đậm. Một family với mỗi độ đậm một file cho phép Flutter chọn đúng mặt chữ cho bất kỳ `fontWeight` nào. Cách này cũng chạy offline và không tải gì lúc runtime. Giấy phép đi kèm file font: `assets/fonts/plus_jakarta_sans/OFL.txt`, được `registerBaseUiLicenses()` (gọi trong `runShellApp`) đăng ký với `LicenseRegistry`, nên hiện trên `showLicensePage`.
+Bundle, không dùng `google_fonts`: một family với một file thật cho mỗi weight để Flutter chọn đúng bold, chạy offline và không tải gì. Giấy phép đi cùng file và được đăng ký bởi `registerBaseUiLicenses()`.
 
-**Dùng font khác:** đặt các file vào `platform/ui/design_system/assets/fonts/<tên>/` kèm giấy phép, khai từng độ đậm trong `flutter: fonts:` (độ đậm nào thiết kế dùng mà không có file sẽ được tổng hợp từ file gần nhất), chạy `dart run build_runner build --workspace` để `FontFamily` có hằng số mới, rồi trỏ `applyFont` vào nó — giữ nguyên `geometry.merge`, cỡ chữ lấy từ đó. Đổi luôn phần đăng ký giấy phép sang file giấy phép mới.
+**Font khác:** đặt file của nó dưới `platform/ui/assets/fonts/<name>/` cùng giấy phép, liệt kê từng weight dưới `flutter: fonts:`, chạy `dart run build_runner build --workspace` để `FontFamily` có thêm hằng, và trỏ `applyFont` vào nó. Giữ `geometry.merge`: kích thước đến từ đó. Cập nhật cả việc đăng ký giấy phép.
 
-### Cơ chế scale font
-
-Cỡ chữ lấy từ `Typography.material2021().englishLike` — thang chữ Material 3 — vì `ThemeData().textTheme` chỉ mang màu (Material thêm cỡ chữ về sau, khi `MaterialApp` localize theme; scale một theme chỉ có màu là không scale gì cả). Sau đó mọi cỡ chữ được scale lại qua context-aware extension, tiêu đề app bar cũng vậy (`BaseUiConstants.APP_BAR_TITLE_FONT_SIZE`):
-
-```dart
-// platform/ui/design_system/lib/src/theme/theme_provider.dart
-double? scaleFont(double? size) => size == null ? null : context.sp(size);
-```
-
-Dùng `sp`, nên chữ đi theo các bound scale chữ của app ([§6](#6-đặt-chính-sách-scale-theo-từng-lớp-cửa-sổ)). Với mặc định `ScaleBounds.downOnly()`, chữ thu nhỏ trên cửa sổ hẹp hơn thiết kế rộng 375 và không bao giờ lớn hơn cỡ thiết kế; lớp cửa sổ nào có chính sách `DisplayProfile.scale` cho phép phóng to thì chữ cũng to theo. Với mặc định của template, chữ đúng bằng cỡ thiết kế trên mọi cửa sổ rộng từ 375 trở lên — điện thoại, tablet hay desktop.
-
-Đó chính là lý do `ThemeProvider.currentTheme`, `lightTheme` và `darkTheme` đều nhận `BuildContext` — không có context thì không scale được. Chúng được gọi từ bên trong builder của `Consumer2` ở `platform/shell/app_shell/lib/src/app_material_wrapper.dart`, nơi có sẵn context.
-
-`AppTextStyles` sau đó chỉ việc đọc lại theme đã dựng xong:
-
-```dart
-// platform/ui/design_system/lib/src/styles/app_text_styles.dart
-static TextStyle bodyMediumStyle(BuildContext context) =>
-    _textTheme(context).bodyMedium!;
-```
+**Việc scale hoạt động thế nào.** Mọi cỡ trong thang chữ đi qua `context.sp`, nên chữ theo giới hạn scale chữ của app (mục 6): mặc định nó co lại trên cửa sổ hẹp hơn thiết kế rộng 375 và không bao giờ lớn hơn thiết kế. Đó là lý do `ThemeProvider.currentTheme` nhận `BuildContext`. `AppTextStyles` đọc theme đã hoàn chỉnh, nên style của nó đã được scale sẵn:
 
 > [!CAUTION]
-> Đừng thêm `.sp` ở nơi gọi. Text style **đã được scale** trước khi `AppTextStyles` trả về. Viết `AppTextStyles.bodyMediumStyle(context).copyWith(fontSize: context.sp(14))` là scale hai lần.
+> Đừng thêm `.sp` ở nơi gọi: `AppTextStyles.bodyMediumStyle(context).copyWith(fontSize: context.sp(14))` scale hai lần và ghim cứng một con số.
 
-### Cỡ chữ của người dùng là một hệ số thứ hai, tách biệt
+**Cỡ chữ của người dùng là một hệ số thứ hai, tách riêng.** `context.sp` khớp thiết kế với cửa sổ; cỡ chữ của OS do người dùng đặt được `Text` áp thêm lên trên, và shell cho nó đi qua tới `DisplayProfile.textScaleMax` (mặc định 2x, tối đa 4x; dưới 2x bị từ chối, RULE-38). Đừng hủy nó bằng `withNoTextScaling` hay `TextScaler.noScaling`. Hộp định cỡ bằng `context.h` không lớn theo chữ, nên cho khung chứa chữ padding hoặc `minHeight` thay vì chiều cao cố định.
 
-`context.sp` khớp thiết kế với **cửa sổ**; nó không bao giờ đọc `MediaQuery.textScaler`. Cỡ chữ hệ điều hành của **người dùng** được chính `Text` áp thêm lên trên, lúc layout, và app shell mặc định cho nó đi qua tối đa 2x (`DisplayProfile.textScaleMax`, do `AppMaterialWrapper` áp bằng `MediaQuery.withClampedTextScaling`; app có thể cho phép tới 4x và một `const` assert từ chối giá trị dưới 2x). Hai hệ số độc lập, mỗi cái áp đúng một lần — không phải scale hai lần. Đừng triệt tiêu nó bằng `MediaQuery.withNoTextScaling` hay `textScaler: TextScaler.noScaling` trên một style: như vậy là trượt tiêu chí phóng chữ 200% của WCAG. Thứ text scale *không* làm lớn lên là một hộp đặt kích thước bằng `context.h`/`context.w`, nên hãy cho khung chứa chữ padding hoặc `minHeight` thay vì chiều cao cố định. Chi tiết: [`06_app_shell.md`](../architecture/06_app_shell.md#cỡ-chữ-của-hệ-điều-hành-được-tôn-trọng-tối-đa-2x).
+## 4. Đổi thang spacing và radius
 
-## 4. Đổi thang spacing và bo góc
-
-Cả hai class theo cùng một khuôn: một **accessor nhận context** để dùng trong widget, và một **hằng số `raw*`** là nguồn duy nhất của con số.
+Cả hai class có accessor nhận context cho widget và một hằng `raw*` là nguồn duy nhất của con số:
 
 ```dart
-// platform/ui/design_system/lib/src/styles/app_spacing.dart
+// platform/ui/lib/src/design_system/styles/app_spacing.dart
 static double lg(BuildContext context) => context.w(rawLg);
-// …
 static const double rawLg = 16;
 ```
 
-Muốn chỉnh lại thang, hãy sửa hằng số `raw*` — mọi accessor đều dẫn xuất từ nó, nên bạn chỉ đổi một con số chứ không phải hai.
-
-```dart
-// platform/ui/design_system/lib/src/styles/app_radius.dart
-static double md(BuildContext context) => context.r(rawMd);
-
-// …
-
-static BorderRadius mdRadius(BuildContext context) =>
-    BorderRadius.all(Radius.circular(md(context)));
-
-// …
-
-static const double rawMd = 8;
-```
-
-**Quy ước đặt tên.** `xxs → xs → sm → md → lg → xl → xxl → xxxl → huge` cho spacing; `xs → … → xxl` cộng `circular` cho bo góc. Riêng `AppSpacing` còn có biến thể `H` cho mỗi bước (`lgH`, `xlH`, …), scale theo trục **chiều cao**.
-
-### Chọn trục: `w`, `h` hay `r`
+Để chỉnh lại một thang, sửa hằng `raw*` (RULE-33). Các bước spacing chạy `xxs → xs → sm → md → lg → xl → xxl → xxxl → huge`, mỗi bước có biến thể `H` (`lgH`) trên trục chiều cao; radius chạy `xs → … → xxl` cộng `circular`.
 
 | Extension | Scale theo | Dùng cho |
-|---|---|---|
-| `context.w(x)` | tỉ lệ **chiều rộng** cửa sổ, kẹp bởi bound scale layout | padding, margin, khoảng cách ngang, chiều rộng |
-| `context.h(x)` | tỉ lệ **chiều cao** cửa sổ, kẹp bởi bound scale layout | khoảng cách dọc, chiều cao cố định |
-| `context.r(x)` | **min** của hệ số rộng và cao | bo góc, hình tròn, mọi thứ phải giữ được độ tròn |
-| `context.sp(x)` | tỉ lệ chữ, kẹp bởi bound scale chữ | chỉ dùng cho cỡ chữ |
-| `context.spMin(x)` | `sp`, chặn trên bằng giá trị thiết kế | chữ phải giữ đúng cỡ thiết kế kể cả ở nơi một profile (hay `fontSizeResolver`) cho chữ to ra — với bound mặc định thì nó bằng `sp` |
+|:--|:--|:--|
+| `context.w(x)` | tỉ lệ chiều rộng cửa sổ | padding, margin, khoảng cách ngang, chiều rộng |
+| `context.h(x)` | tỉ lệ chiều cao cửa sổ | khoảng cách dọc, chiều cao cố định |
+| `context.r(x)` | hệ số nhỏ hơn trong hai hệ số | bo góc, hình tròn: mọi thứ phải giữ tròn |
+| `context.sp(x)` | tỉ lệ chữ | chỉ cỡ chữ |
+| `context.spMin(x)` | `sp`, chặn ở giá trị thiết kế | chữ phải giữ cỡ thiết kế khi một profile cho chữ lớn lên |
 
-`r` cố ý lấy hệ số nhỏ hơn trong hai hệ số — scale bo góc theo một trục duy nhất sẽ biến hình tròn thành hình elip trên máy quá cao hoặc quá rộng.
+Mặc định dùng `w` cho spacing; chỉ dùng `h` cho giá trị theo chiều dọc và nên co lại trên màn hình thấp. Cách viết tắt: `context.edgeInsets(all: X)` (trục `w` và `h`), `context.edgeInsetsDirectional(start: X)`, `context.borderRadius(all: X)`, `context.verticalSpace(X)`, `context.horizontalSpace(X)`. `left` và `right` là vật lý; với "chỗ dòng bắt đầu" dùng `edgeInsetsDirectional` và `AlignmentDirectional.centerStart`, chúng lật ở locale đọc từ phải sang trái.
 
-Mặc định hãy dùng `w` cho spacing. Chỉ dùng `h` khi giá trị thực sự mang tính dọc *và* nên co lại trên màn hình thấp; lạm dụng `h` sẽ khiến layout bị bí khi xoay ngang.
+## 5. Đổi kích thước canvas thiết kế
 
-### Dùng các helper tiện lợi — và tránh một cái bẫy
-
-`core_responsive` cung cấp các dạng viết tắt trên cùng extension của `BuildContext`. Đối chiếu trực tiếp với `platform/ui/responsive/lib/src/context_extension.dart`, chúng ánh xạ sang các trục như sau:
-
-```dart
-context.edgeInsets(all: X)          // → EdgeInsets.all(w(X))
-context.edgeInsets(horizontal: X)   // → left/right = w(X)
-context.edgeInsets(vertical: X)     // → top/bottom = h(X)
-context.edgeInsets(left: X)         // → w(X)      (right cũng vậy) — cạnh vật lý
-context.edgeInsets(top: X)          // → h(X)      (bottom cũng vậy)
-context.edgeInsetsDirectional(start: X)  // → EdgeInsetsDirectional, start = w(X) (end cũng vậy)
-context.edgeInsetsDirectional(all: X / horizontal: X / vertical: X / top: X)  // cùng trục như edgeInsets
-context.borderRadius(all: X)        // → BorderRadius.circular(r(X))
-context.verticalSpace(X)            // → SizedBox(height: h(X))
-context.horizontalSpace(X)          // → SizedBox(width: w(X))
-```
-
-> [!NOTE]
-> **`context.edgeInsets(all:)` scale bằng `w`**, nên nó là bản thay thế trực tiếp cho `EdgeInsets.all(context.w(16))`. Mỗi trục của `edgeInsets` được scale theo đúng trục nó thuộc về, nhờ vậy padding giữ được tỉ lệ thay vì bám theo một chiều duy nhất.
->
-> `borderRadius` dùng `r` — bo góc mà scale theo một trục duy nhất sẽ biến hình tròn thành elip. Khi không chắc, hãy viết dạng tường minh, nó nói rõ trục nào đang được scale.
-
-> [!IMPORTANT]
-> **`left`/`right` là cạnh vật lý; `start`/`end` đi theo chiều văn bản.** `context.edgeInsets(left: 16)` vẫn nằm bên trái trong tiếng Ả Rập hay Do Thái. Khi cạnh đó mang nghĩa "nơi dòng chữ bắt đầu" — thụt lề trước một nhãn, khoảng cách sau icon đầu dòng — hãy dùng `context.edgeInsetsDirectional(start: 16)`, trả về một `EdgeInsetsDirectional` được resolve theo `Directionality` xung quanh. Tham số của một cạnh thắng tham số của trục, như `edgeInsets`: `edgeInsetsDirectional(horizontal: 16, start: 24)` là 24 ở đầu và 16 ở cuối. Giữ `edgeInsets(left:)` cho những cạnh thật sự mang tính vật lý (độ lệch bóng đổ, bản lề). Căn lề cũng vậy: ưu tiên `AlignmentDirectional.centerStart` hơn `Alignment.centerLeft`.
-
-## 5. Đổi khung thiết kế gốc
-
-Mọi thứ ở trên đều scale *tương đối so với một khung tham chiếu*: kích thước màn hình mà designer đã thiết kế trên đó.
-
-Khung này là `DisplayProfile.designSize` của app, một `SizeSpec` trong `apps/<id>/lib/app/app_profile.dart`. Giá trị của template là khung iPhone X, 375×812 — cùng con số với `ResponsiveConstants.DEFAULT_DESIGN_WIDTH` / `DEFAULT_DESIGN_HEIGHT` trong `core_responsive`:
+Mọi thứ scale so với một canvas tham chiếu: màn hình mà designer đã làm việc. Đó là `DisplayProfile.designSize` của app, mặc định 375 nhân 812 (artboard iPhone X):
 
 ```dart
 // apps/<id>/lib/app/app_profile.dart
-const AppProfile appProfile = AppProfile(
-  facts: appFacts,
-  display: DisplayProfile(designSize: SizeSpec(390, 844)),
-);
+display: DisplayProfile(designSize: SizeSpec(390, 844)),
 ```
 
-`MainScope` trao profile cho một `_ResponsiveWrapper` (private) trong `platform/shell/app_shell/lib/src/main_scope.dart`, nơi gọi `ResponsiveInit` đúng một lần ở ngoài cùng cây widget, bọc mọi thứ kể cả `AppMaterialWrapper`; lời gọi đầy đủ nằm ở §6. Khung này là thứ mà **mọi lớp cửa sổ** quy chiếu về, trừ khi một profile chỉ định khung riêng: `context.w(16)` nghĩa là "16 logical pixel trên khung rộng 375".
+`MainScope` (`platform/shell/lib/src/shell/main_scope.dart`) đưa profile cho `ResponsiveInit` một lần, ở gốc cây. `context.w(16)` nghĩa là 16 logical pixel trên thiết kế rộng 375.
 
 > [!CAUTION]
-> **Đổi `designSize` là scale lại toàn bộ app cùng lúc.** Mọi lời gọi `context.w/h/r/sp` đều quy chiếu về nó, và cửa sổ nào hẹp hơn hoặc thấp hơn khung sẽ thu nhỏ thiết kế theo đúng tỉ lệ đó — đổi từ 375×812 sang 390×844 là mọi thứ trên điện thoại rộng 375 đều nhỏ đi. Chỉ đổi khi nguồn thiết kế gốc thực sự thay đổi, rồi rà lại app trên máy nhỏ, máy cao và tablet. Sau khi sửa profile, chạy `composer sync`.
+> Đổi `designSize` scale lại cả app: cửa sổ hẹp hơn artboard co thiết kế theo tỉ lệ đó. Chỉ đổi khi nguồn thiết kế thật sự đổi, rồi kiểm tra điện thoại nhỏ, điện thoại cao và tablet.
 
-Cả hai cạnh của `designSize` phải dương: `SizeSpec` từ chối giá trị khác, nên một giá trị sai làm `flutter analyze` fail ngay chỗ viết nó (`const_eval_throws_exception`); `ResponsiveInit` và `ResponsiveMetrics` assert lại điều đó cho mọi profile của `core_responsive`. Một cửa sổ chưa có diện tích (Android báo 0×0 ở frame đầu tiên) được coi như chính khung thiết kế, hệ số 1, chứ không phải 0 — để frame đó không bị layout với mọi giá trị co về không. `ScaleBounds.clamp` cũng coi hệ số NaN là 1, rồi mới clamp.
+Cả hai cạnh của `SizeSpec` phải dương, nên giá trị sai fail `flutter analyze` ngay nơi viết. Cửa sổ chưa có diện tích (khung hình đầu của Android) được đọc như chính artboard, hệ số 1.
 
-## 6. Đặt chính sách scale theo từng lớp cửa sổ
+## 6. Đặt scale policy theo window class
 
-Hệ số scale là tỉ lệ giữa cửa sổ và khung thiết kế trên một trục. Để mặc kệ thì nó tăng không giới hạn: cửa sổ desktop rộng 1280 so với khung rộng 375 là 3,4×, nên chữ 20 px thành 68 px và tiêu đề bị cắt. Vì vậy `core_responsive` kẹp mọi hệ số bằng một `ScaleBounds`:
+Hệ số scale là tỉ lệ cửa sổ so với artboard trên một trục. Để yên thì nó tăng vô hạn: cửa sổ desktop rộng 1280 so với artboard 375 là 3,4x, và tiêu đề bị cắt. Vì vậy mọi hệ số đều bị chặn. App chọn một `ScalePolicy` cho mỗi `WindowClass` trong `DisplayProfile.scale`:
 
-| Bound | Khoảng | Dùng khi |
-|---|---|---|
-| `ScaleBounds.downOnly()` — **mặc định** | 0 – 1 | Thu nhỏ trên cửa sổ nhỏ hơn khung, vẽ 1:1 trên cửa sổ lớn hơn. Chỗ dư dành cho layout (§7), không phải cho pixel to hơn |
-| `ScaleBounds(max: 1.2)` | 0 – 1,2 | Phóng to có chặn, phải opt-in. Thêm `min:` để ngừng thu nhỏ ở mức chữ không còn đọc được hay nút không còn bấm được |
-| `ScaleBounds.fixed()` | 1 – 1 | Luôn đúng cỡ thiết kế — cho lớp cửa sổ được dàn bằng logical pixel thật |
-| `ScaleBounds.unbounded()` | 0 – ∞ | Tỉ lệ thô, không kẹp. Hiếm khi đúng cho app chạy trên nhiều dạng thiết bị |
+| Policy | Khoảng | Dùng cho |
+|:--|:--|:--|
+| `ScalePolicy.downOnly()`, mặc định cho class không liệt kê | 0 đến 1 | Co lại trên cửa sổ nhỏ hơn artboard, vẽ 1:1 trên cửa sổ lớn hơn |
+| `ScalePolicy.bounded(max: 1.2, textMax: 1.1)` | 0 đến `max` | Tự chọn cho lớn lên có trần, chữ có giới hạn riêng |
+| `ScalePolicy.fixed()` | 1 đến 1 | Luôn đúng cỡ thiết kế, cho class bố cục bằng logical pixel thật |
 
-Layout và chữ được kẹp **riêng rẽ**: `scaleBounds` kẹp `w` và `h` (cùng `r` / `dg` / `dm` dựng từ chúng), `textScaleBounds` kẹp hệ số đứng sau `sp`. Tablet đủ chỗ cho lề rộng hơn từ rất lâu trước khi đủ chỗ cho chữ nội dung to hơn. App không đặt trực tiếp hai thứ này: `DisplayProfile.scale` của nó đặt (xem dưới).
-
-Một **`ResponsiveProfile`** ghi đè khung thiết kế, cả hai bound và `minTextAdapt` cho một `WindowSizeClass` (§7); trường nào để `null` thì kế thừa giá trị cấp trên. Profile được áp dụng là profile gắn với lớp của cửa sổ, nếu không có thì của lớp **nhỏ hơn** gần nhất có profile, nếu vẫn không có thì không profile nào — nên một profile đặt ở `expanded` cũng phủ luôn `large` và `extraLarge` cho tới khi chúng khai profile riêng, giống cách một media query `min-width` lan lên các cỡ lớn hơn.
-
-Đây là toàn bộ cấu hình của app — một `DisplayProfile` trong `lib/app/app_profile.dart` của app, viết rõ ra với mặc định của template (bỏ nó đi bạn vẫn nhận đúng như vậy; `phoneMaxShortestSide` và `textScaleMax` là hai trường không hiện ở đây, §3 và §7):
+Mặc định của template, viết rõ ra (bỏ `display:` đi thì bạn nhận đúng như vậy):
 
 ```dart
-// apps/<id>/lib/app/app_profile.dart
-const AppProfile appProfile = AppProfile(
-  facts: appFacts,
-  display: DisplayProfile(
-    // The phone artboard every window class starts from.
-    designSize: SizeSpec(375, 812),
-    // A class that is not listed is `ScalePolicy.downOnly()`: a phone narrower
-    // than the artboard scales the design down to fit, and nothing ever scales
-    // up — a tablet or a desktop window draws it 1:1 and gives the extra room
-    // to the layout (see `AdaptiveLayout`). Tablets in landscape, unfolded
-    // foldables and desktop windows are laid out in real logical pixels.
-    // (Phones never get here: unless the manifest says otherwise the shell
-    // locks phone-sized displays to portrait — see
-    // `AppInitializer.preferredOrientationsFor`.) Without this, a laptop
-    // window shorter than the 812-tall phone artboard would still shrink every
-    // vertical gap and radius.
-    scale: {WindowClass.expanded: ScalePolicy.fixed()},
-    // Keeps height scaling sane when the app is a short split-screen pane.
-    splitScreenMode: true,
-  ),
-);
-```
-
-`MainScope(display:)` trao nó cho `_ResponsiveWrapper` (private), nơi biến từng `ScalePolicy` thành một `ResponsiveProfile` của `core_responsive` — `fixed()` thành `ScaleBounds.fixed()` cho layout và chữ, `downOnly()` thành `ScaleBounds.downOnly()`, `bounded(max:, textMax:)` thành `ScaleBounds(max:)` cho layout và `ScaleBounds(max: textMax ?? max)` cho chữ (`max` null thì giữ ở 1) — và `WindowClass` là cách kernel viết `WindowSizeClass` (một test giữ hai bên bằng nhau). Nên phần dưới đây mô tả tham số của `core_responsive`, còn cột *App này* nói profile đặt gì.
-
-Kết quả, theo từng cửa sổ:
-
-| Cửa sổ | Lớp | Kết quả |
-|---|---|---|
-| Điện thoại hẹp hơn 375 | `compact` | Thu nhỏ cho vừa: `w` và `sp` theo tỉ lệ rộng, `h` theo tỉ lệ cao |
-| Điện thoại rộng từ 375 | `compact` | `w` và `sp` 1:1. `h` và `r` vẫn thu nhỏ trên máy thấp hơn 812 — không bao giờ dưới 700/812, nhờ `splitScreenMode` |
-| Rộng 600–839 | `medium` | Như hàng trên: `downOnly` chặn mọi hệ số ở 1 |
-| Rộng từ 840 | `expanded` trở lên | 1:1 trên mọi trục (`fixed`), dù cửa sổ thấp đến đâu |
-
-| Tham số | Mặc định | App này | Ý nghĩa |
-|---|---|---|---|
-| `designSize` | 375×812 | `DisplayProfile.designSize` (375×812) | Khung mà mọi lớp quy chiếu về, trừ khi profile của lớp đó chỉ định khung khác |
-| `scaleBounds` | `ScaleBounds.downOnly()` | mặc định | Khoảng của các hệ số layout: `w`, `h`, và `r` / `dg` / `dm` dựng từ chúng |
-| `textScaleBounds` | `ScaleBounds.downOnly()` | mặc định | Khoảng của hệ số chữ đứng sau `sp`. Độc lập với `scaleBounds` |
-| `profiles` | `{}` | `DisplayProfile.scale`: `expanded` → `fixed` / `fixed` | `Map<WindowSizeClass, ResponsiveProfile>`: `designSize`, `scaleBounds`, `textScaleBounds`, `minTextAdapt` theo từng lớp (`null` là kế thừa). Ưu tiên đúng lớp, không có thì lớp nhỏ hơn gần nhất |
-| `breakpoints` | `ResponsiveBreakpoints.material3()` | `DisplayProfile` không lộ ra | Nơi mỗi lớp cửa sổ bắt đầu (§7). Cả profile lẫn `context.windowSizeClass` đều phân lớp theo nó |
-| `minTextAdapt` | `false` | `DisplayProfile` không lộ ra | `true` scale chữ theo tỉ lệ **nhỏ hơn** giữa rộng và cao thay vì theo rộng — chữ không phình trên cửa sổ rộng mà thấp, nhưng nhỏ đi khi xoay ngang |
-| `splitScreenMode` | `false` | `true` | Chặn dưới chiều cao dùng để scale dọc ở `ResponsiveConstants.SPLIT_SCREEN_MIN_HEIGHT` (700), để một ô chia đôi màn hình thấp không làm mọi `h` sụp xuống |
-| `fontSizeResolver` | `null` | `DisplayProfile` không lộ ra | Thay **hoàn toàn** cách scale chữ, và kết quả **không bao giờ bị kẹp** — không `textScaleBounds`, không profile, không `minTextAdapt`. Đọc `metrics.effectiveTextScaleBounds` bên trong nó nếu muốn tôn trọng bound |
-
-**Opt-in phóng to** là một profile cho mỗi lớp được phép to ra, kèm mức chặn:
-
-```dart
-// Illustrative — not in the template: medium windows may grow 20 %, text 10 %.
-// In DisplayProfile(scale: {...}) next to the `expanded` entry.
-WindowClass.medium: ScalePolicy.bounded(max: 1.2, textMax: 1.1),
-```
-
-Khi làm vậy, hãy kiểm tra hai điều. Lớp được phóng to gặp lớp kế bên bằng một **bước nhảy thấy được**: cạnh profile `expanded` kiểu `fixed` của app này, ví dụ trên dàn layout ở 1,2× khi rộng 839 và ở 1× khi rộng 840. Và một profile có `designSize` rộng hơn chiều rộng đầu tiên của lớp đó (600 với `medium`, 840 với `expanded`) sẽ khiến mọi thứ nhỏ đi ngay khi cửa sổ bước vào lớp; khung không rộng hơn thì bắt đầu ở tỉ lệ từ 1 trở lên, mà `downOnly` vẽ 1:1 ở cả hai phía ranh giới.
-
-`context.responsive` cho thấy những gì đã được resolve — `activeProfile`, `effectiveDesignSize`, `effectiveScaleBounds`, `effectiveTextScaleBounds`, `effectiveMinTextAdapt`, `windowSizeClass`, `orientation` — hữu ích cho debug overlay hay test.
-
-> [!NOTE]
-> Việc rebuild không cần cấu hình gì. `ResponsiveInit` là `StatelessWidget` và đọc `MediaQuery.sizeOf(context)` — một dependency **chỉ theo size** — rồi phát `ResponsiveMetrics` xuống qua `ResponsiveScope`, một `InheritedWidget`. Mỗi lời gọi `context.w/h/r/sp` đăng ký dependency vào scope đó, nên Flutter rebuild đúng những widget có đọc giá trị đã scale. Đó cũng là lý do không có extension trên `num`: `16.w` chỉ có thể đọc một biến toàn cục, mà biến toàn cục thì không báo được cho ai. Luật R7 của `arch_check` cưỡng chế điều này.
-
-> [!TIP]
-> `ResponsiveScope.of(context)` sẽ assert khi phía trên không có `ResponsiveInit`, thay vì lặng lẽ trả về giá trị chưa scale. Widget test nào có scale đều phải bọc widget cần test trong `ResponsiveInit`.
-
-## 7. Bố cục cho tablet, máy gập và chia đôi màn hình
-
-§6 quyết định vẽ to cỡ nào; mục này quyết định vẽ **cái gì** với chỗ dư mà cửa sổ lớn hơn mang lại — thêm cột, một rail bên cạnh, một ô thứ hai. Mọi thứ ở đây nằm trong `core_responsive` (`platform/ui/responsive/lib/src/adaptive/`) và phân lớp theo **cửa sổ**, không theo thiết bị: iPad đang Split View, cửa sổ desktop bị kéo hẹp và màn hình ngoài của máy gập đều nhận đúng lớp của khoảng không gian app thực sự có. Khác với `context.w`, không thứ nào ở đây cần `ResponsiveInit` — thiếu nó, cửa sổ được phân lớp theo mặc định Material 3.
-
-### Lớp kích thước cửa sổ
-
-| `WindowSizeClass` | Chiều rộng (logical px) | Cửa sổ điển hình |
-|---|---|---|
-| `compact` | < 600 | Điện thoại để dọc; điện thoại gập vỏ sò, mở hẳn hoặc gập hờ; một ô chia đôi màn hình hẹp |
-| `medium` | 600 – 839 | Tablet hoặc máy gập để dọc; nửa màn hình chia đôi trên tablet lớn |
-| `expanded` | 840 – 1199 | Tablet nằm ngang (iPad); máy gập mở hẳn; cửa sổ desktop nhỏ |
-| `large` | 1200 – 1599 | Tablet lớn nằm ngang; cửa sổ desktop |
-| `extraLarge` | ≥ 1600 | Cửa sổ desktop lớn |
-
-Điện thoại xoay ngang thuộc `medium` hoặc `expanded` theo chiều rộng — dù template không bao giờ hiện trường hợp đó: mặc định (`orientation: phones_portrait` theo từng platform trong `app_manifest.yaml`) `AppInitializer` khoá dọc màn hình cỡ điện thoại (cạnh ngắn dưới `DisplayProfile.phoneMaxShortestSide`, 600) và để màn hình lớn hơn xoay tự do (`AppInitializer.preferredOrientationsFor`). Nếu bỏ khoá đó (`orientation: free`), `context.windowHeightClass` phân biệt được điện thoại xoay ngang: `WindowHeightClass.compact` dưới 480, `medium` 480–899, `expanded` từ 900.
-
-Các ranh giới là một `ResponsiveBreakpoints` — mặc định `const ResponsiveBreakpoints.material3()`, giá trị nằm ở `ResponsiveConstants.BREAKPOINT_*`. Truyền bộ khác vào `ResponsiveInit(breakpoints:)` thì profile scale, `context.windowSizeClass` và mọi widget bên dưới cùng dịch theo. So sánh lớp bằng `isAtLeast` / `isSmallerThan`, đừng so với chiều rộng thô.
-
-### Một giá trị cho mỗi lớp: `context.adaptive`
-
-```dart
-// from the doc comment in platform/ui/responsive/lib/src/adaptive/adaptive_context_extension.dart
-final columns = context.adaptive(compact: 1, expanded: 3);
-// compact 1 · medium 1 · expanded 3 · large 3 · extraLarge 3
-```
-
-Lớp nào không được cho giá trị sẽ lùi về lớp **nhỏ hơn** gần nhất có giá trị, tận cùng là `compact` bắt buộc — nên thêm một breakpoint không bao giờ làm đổi các layout hẹp hơn đang chạy đúng. Viết tắt: `context.isCompactWindow`, `context.isExpandedOrWider`.
-
-### Một cây widget cho mỗi lớp: `AdaptiveLayout`
-
-```dart
-AdaptiveLayout(
-  compact: (_) => const InboxList(),
-  expanded: (_) => const InboxWithPreview(),
-)
-```
-
-Cùng quy tắc lùi: `medium` hiện danh sách, `large` và `extraLarge` hiện bản xem trước. Slot là builder, nên chỉ layout đang trên màn hình mới được dựng — và khi bước sang lớp do builder khác phục vụ, cây con bị thay, mang theo cả vị trí cuộn lẫn chữ đang gõ. State phải sống sót qua xoay máy hay resize thì giữ ở controller cấp route, phía trên widget này. `AdaptiveBuilder(builder: (context, windowSizeClass) => …)` làm điều tương tự khi rẽ nhánh bằng code.
-
-### Master–detail: `AdaptiveSplitView`
-
-```dart
-// from the doc comment in platform/ui/responsive/lib/src/adaptive/adaptive_split_view.dart
-AdaptiveSplitView(
-  primary: MailList(
-    // `itemContext` is the tapped item's: below the split view.
-    onOpen: (itemContext, id) => AdaptiveSplitView.isSplit(itemContext)
-        ? setState(() => _openId = id) // shown in the secondary pane
-        : MailRoute(id: id).push(itemContext), // one pane: push it
-  ),
-  secondary: _openId == null ? null : MailView(id: _openId!),
-  secondaryPlaceholder: const NothingSelected(),
-)
-```
-
-Nó chia theo quy tắc đầu tiên khớp:
-
-1. **Nếp gập hoặc bản lề dọc** (`FoldPosture.book`) — hai ô cạnh nhau, chia đúng tại đó, không vẽ gì bên dưới nó. Thắng cả khi dưới `splitAt`: máy gập mở hờ có hai nửa vật lý.
-2. **Nếp gập ngang** (`FoldPosture.tabletop`) khi `tabletopSplit` là `true` (mặc định) — `primary` ở trên, `secondary` ở dưới. Tắt nó cho nội dung không được cắt đôi, như một form.
-3. **Cửa sổ từ `splitAt` trở lên** (mặc định `WindowSizeClass.expanded`) — hai ô cạnh nhau, `primary` chiếm `primaryWidth` hoặc `primaryFraction` (0,4) chiều rộng, kèm `divider` tuỳ chọn được layout rộng đúng `dividerExtent` (mặc định 1).
-   - `primary` bị giới hạn để divider và `secondary` vẫn vừa. Một `primaryWidth` không chừa gì cho `secondary` sẽ rơi xuống quy tắc 4 thay vì vẽ một ô rộng 0, nên `isSplit` không bao giờ báo một ô không có thật.
-4. **Còn lại** — chỉ `primary`. `secondary` không được dựng, nên app push route của mục đó; `AdaptiveSplitView.isSplit(context)` là cách phần tử danh sách biết nên làm gì. `context` của nó phải nằm *dưới* view — bên trong một ô, hoặc qua một `Builder`.
-
-`primary` nằm ở cạnh bắt đầu (bên phải khi RTL). Cả hai ô giữ nguyên vị trí trong cây dù quy tắc nào áp dụng, nên vị trí cuộn của danh sách và chữ đang gõ sống sót qua xoay máy hay khi mở máy gập. View cần một hộp có giới hạn — đừng đặt trực tiếp trong scroll view hay `Row` / `Column` không bị ràng buộc.
-
-**Nếp gập.** `context.separatingDisplayFeature` là nếp gập hoặc bản lề đang chia cửa sổ: bản lề thì luôn luôn; nếp gập chỉ khi đang mở hờ (`DisplayFeatureState.postureHalfOpened`), vì mở phẳng thì nó là một màn hình liền; lỗ camera thì không bao giờ — `SafeArea` lo phần đó. `context.foldPosture` gọi tên kết quả: `FoldPosture.flat`, `book` (Galaxy Z Fold hay Pixel Fold mở hờ) hoặc `tabletop` (Galaxy Z Flip gập hờ dựng trên bàn).
-
-> [!WARNING]
-> **Quy tắc nếp gập chỉ áp dụng khi view trải hết cửa sổ theo phương của nếp gập.** Toạ độ của nếp gập tính theo cửa sổ, mà widget không biết mình nằm đâu cho tới sau layout. Nên quy tắc 1 cần view rộng đúng bằng cửa sổ, quy tắc 2 cần cao đúng bằng; ở chỗ khác nếp gập bị bỏ qua và quy tắc 3–4 quyết định. Hãy để view là toàn bộ body của route và đặt chrome bên cạnh vào trong `primary`. Trong một tab của dashboard, mỗi phía mất một quy tắc: từ `medium` trở lên rail chiếm chiều rộng, nên nếp gập kiểu book bị bỏ qua; ở `compact` bottom bar chiếm chiều cao, nên nếp gập kiểu tabletop bị bỏ qua. Split view cần tôn trọng cả hai thì thuộc về một stack route (`IFeatureRouteModule`) có toàn bộ body chính là view.
-
-### Chiều rộng dễ đọc: `AdaptiveContent`
-
-```dart
-// modules/auth/feature/lib/src/pages/login_page.dart
-child: SingleChildScrollView(
-  padding: EdgeInsets.all(AppSpacing.xl(context)),
-  child: AdaptiveContent(
-    child: Form(
-      key: _formKey,
-      // …
-    ),
-  ),
+display: DisplayProfile(
+  designSize: SizeSpec(375, 812),
+  // Tablet nằm ngang, foldable mở và cửa sổ desktop vẽ 1:1 và dành chỗ
+  // rộng thêm cho bố cục (mục 7).
+  scale: {WindowClass.expanded: ScalePolicy.fixed()},
+  // Giữ việc scale chiều cao hợp lý trong một ô chia đôi màn hình thấp.
+  splitScreenMode: true,
 ),
 ```
 
-Trên cửa sổ tablet hoặc desktop, form đăng nhập giữ một bề rộng dễ đọc thay vì giãn ra khắp màn hình. `AdaptiveContent` chặn widget con ở `maxWidth` — `AdaptiveConstants.CONTENT_MAX_WIDTH`, 640 — và đặt ở chính giữa phía trên của khoảng còn lại. Trên điện thoại, cửa sổ hẹp hơn mức chặn nên không gì thay đổi. `maxWidth` tính bằng **pixel cửa sổ và không bao giờ scale**: nó trả lời một dòng được dài tới đâu, điều mà mắt người đọc quyết định chứ không phải khung thiết kế — bọc trong `context.w` thì nó sẽ lớn theo chính cái tỉ lệ mà nó sinh ra để chặn. `padding`, như mọi tham số của widget dùng lại, được dùng đúng như nhận: hãy scale nó tại nơi gọi.
+Một profile áp dụng cho class của nó và, cho tới khi class lớn hơn khai báo riêng, cho cả các class lớn hơn, như media query `min-width`. Shell ánh xạ từng policy sang một `ResponsiveProfile` cho `ResponsiveInit`. Kết quả:
 
-### Mẫu tham chiếu: chrome điều hướng theo lớp cửa sổ
+| Cửa sổ | Class | Kết quả |
+|:--|:--|:--|
+| Điện thoại hẹp hơn 375 | `compact` | Co lại cho vừa |
+| Điện thoại rộng từ 375, tablet dọc | `compact`, `medium` | 1:1 theo chiều rộng; `h` và `r` vẫn co trên cửa sổ thấp, không dưới 700/812 với `splitScreenMode` |
+| Rộng từ 840 | `expanded` trở lên | 1:1 trên mọi trục (`fixed`) |
 
-`feature_dashboard` đổi chrome theo lớp cửa sổ: bottom bar ở `compact` (kiểu `fixed`, nên nhãn vẫn hiện từ tab thứ tư trở đi), `NavigationRail` từ `medium` trở lên, dạng mở rộng (nhãn nằm cạnh icon) từ `large` trở lên. Cả hai dựng từ cùng những `NavDestination` mà mỗi tab đóng góp qua `INavDestinationModule`, nên không tab nào biết cái nào đang hiển thị.
+Để cho một class lớn lên, thêm mục như `WindowClass.medium: ScalePolicy.bounded(max: 1.2, textMax: 1.1)`. Class lớn lên gặp class kế bên thành một bậc nhìn thấy được (ở đây 1,2x ở rộng 839 và 1x ở rộng 840). `DisplayProfile.phoneMaxShortestSide` (mặc định 600) là ngưỡng dưới đó shell coi màn hình là điện thoại và khóa dọc, trừ khi `PlatformFacts.orientation` của platform là `free`. `context.responsive` cho thấy những gì đã resolve, để làm overlay debug hoặc test.
 
-```dart
-// modules/dashboard/feature/lib/src/pages/dashboard_page.dart
-final sizeClass = context.windowSizeClass;
-if (sizeClass.isSmallerThan(WindowSizeClass.medium)) {
-  return Scaffold(
-    body: navigationShell,
-    bottomNavigationBar: BottomNavigationBar(
-      // …
-    ),
-  );
-}
+`ResponsiveInit` đọc `MediaQuery.sizeOf(context)` và phát metrics qua một `InheritedWidget`, nên đúng những widget đọc giá trị đã scale mới build lại khi đổi kích thước. Đó là lý do không có extension trên `num`: `16.w` chỉ đọc được một biến toàn cục (`arch_check` R7). `ResponsiveScope.of` assert khi không có `ResponsiveInit` phía trên, nên widget test có scale phải bọc đối tượng trong nó (RULE-62).
 
-// The rail costs width a wide window has to spare, not height it has not.
-final extended = sizeClass.isAtLeast(WindowSizeClass.large);
-return Scaffold(
-  body: SafeArea(
-    top: false,
-    bottom: false,
-    child: Row(
-      children: [
-        NavigationRail(
-          // …
-          extended: extended,
-          // …
-        ),
-        Expanded(child: navigationShell),
-      ],
-    ),
-  ),
-);
-```
+## 7. Bố cục cho tablet, foldable và chia đôi màn hình
 
-Hàng này nằm trong một `SafeArea` chỉ đệm bên trái và bên phải: vết cắt hay thanh hệ thống nằm cạnh rail được tránh ở cả hai chiều chữ, còn `top` và `bottom` để tắt, dành cho các trang tab tự xử lý.
+Mục 6 quyết định vẽ to cỡ nào; mục này quyết định vẽ gì với chỗ cửa sổ lớn hơn cho thêm. Tất cả nằm trong `platform/ui/lib/src/responsive/adaptive/` và phân loại cửa sổ, không phải thiết bị. Chọn bố cục theo window size class, không bao giờ theo `Platform.is*` hay tên thiết bị (RULE-32).
 
-Toàn bộ page, và những gì dashboard không được sở hữu: [`../architecture/05_features.md` §4](../architecture/05_features.md#4-feature_dashboard-chỉ-là-chrome).
+| `WindowSizeClass` | Chiều rộng (logical px) | Cửa sổ tiêu biểu |
+|:--|:--|:--|
+| `compact` | dưới 600 | Điện thoại dọc, ô chia đôi màn hình hẹp |
+| `medium` | 600 đến 839 | Tablet hoặc foldable dọc |
+| `expanded` | 840 đến 1199 | Tablet ngang, foldable mở, cửa sổ desktop nhỏ |
+| `large` | 1200 đến 1599 | Tablet lớn, cửa sổ desktop |
+| `extraLarge` | từ 1600 | Cửa sổ desktop lớn |
+
+So sánh class bằng `isAtLeast` / `isSmallerThan`, không bao giờ bằng chiều rộng thô. `context.windowHeightClass` giúp phân biệt điện thoại nằm ngang nếu bạn gỡ khóa dọc.
+
+- **Một giá trị cho mỗi class:** `context.adaptive(compact: 1, expanded: 3)`. Class không có giá trị lùi về class nhỏ hơn gần nhất, nên thêm breakpoint không bao giờ đổi các bố cục đang chạy tốt.
+- **Một cây con cho mỗi class:** `AdaptiveLayout(compact: (_) => const InboxList(), expanded: (_) => const InboxWithPreview())`, cùng cách lùi. Vượt sang builder khác thì thay cả cây con, nên giữ state phải sống qua việc đổi kích thước trong controller ở cấp route. `AdaptiveBuilder` làm điều tương tự bằng code.
+- **Master và detail:** `AdaptiveSplitView(primary:, secondary:, secondaryPlaceholder:)`. Nó chia theo quy tắc đầu tiên khớp: nếp gập hoặc bản lề dọc (cạnh nhau, chia đúng tại nếp gập), nếp gập ngang (`tabletopSplit`, trên và dưới), cửa sổ rộng từ `splitAt` (mặc định `expanded`, cạnh nhau, `primaryFraction` 0,4), còn lại thì chỉ `primary`. Ca cuối thì app đẩy route của mục; `AdaptiveSplitView.isSplit(itemContext)` giúp một mục danh sách biết nên làm gì. Quy tắc nếp gập chỉ áp dụng khi view trải suốt cửa sổ dọc theo nếp gập, nên hãy làm nó là toàn bộ thân của route.
+- **Một chiều rộng dễ đọc:** `AdaptiveContent(child: …)` chặn con ở 640 window pixel (`AdaptiveConstants.CONTENT_MAX_WIDTH`) và căn giữa ở phía trên. Trang đăng nhập dùng nó (`modules/auth/lib/src/feature/pages/login_page.dart`). `maxWidth` không bao giờ được scale; `padding` được dùng nguyên.
+- **Mẫu tham chiếu:** `modules/dashboard/lib/src/feature/pages/dashboard_page.dart` hiện thanh dưới ở `compact` và `NavigationRail` từ `medium` trở lên (mở rộng từ `large`), dựng từ cùng các destination mà mỗi tab đóng góp qua `INavDestinationModule`. Những gì dashboard không được sở hữu: [`../architecture/05_features.md`](../architecture/05_features.md).
 
 ## 8. Thêm một class token mới
 
-Giả sử bạn muốn có `AppElevation`. Hãy theo đúng khuôn mà các class hiện có đang dùng — private constructor, hằng số `raw*`, accessor nhận context.
-
-**Bước 1** — tạo `platform/ui/design_system/lib/src/styles/app_elevation.dart`:
+Giả sử bạn muốn `AppElevation`. Theo hình dạng các class có sẵn: constructor private, hằng `raw*`, accessor nhận context. Tạo một file mới `app_elevation.dart` trong thư mục `styles/`:
 
 ```dart
-import 'package:core_responsive/core_responsive.dart';
-import 'package:material_ui/material_ui.dart';
-
-/// Thang elevation, quy đổi qua extension trên BuildContext.
 class AppElevation {
   AppElevation._();
 
-  static double flat(BuildContext context) => context.r(rawFlat);
   static double raised(BuildContext context) => context.r(rawRaised);
 
-  /// Giá trị thiết kế, chưa scale. Nguồn duy nhất của các số ở trên.
-  static const double rawFlat = 0;
+  /// Giá trị thiết kế, chưa scale: nguồn duy nhất của con số trên.
   static const double rawRaised = 4;
 }
 ```
 
-**Bước 2** — sinh lại barrel để nó được export:
+Sinh lại barrel để nó được export, rồi dùng:
 
 ```bash
-dart tools/barrel_generator/generate.dart platform/ui/design_system/lib
+dart tools/barrel_generator/generate.dart platform/ui/lib
 ```
 
-Package chỉ có một barrel, `lib/core_base_ui.dart`, và generator liệt kê mọi file dưới `lib/` vào đó — tuyệt đối không sửa tay (RULE-75); một dòng `export` thêm tay sẽ biến mất ở lần chạy sau. Bên trong package, file mới được import theo chính đường dẫn của nó, không qua barrel.
+`platform_ui` có một barrel duy nhất, `lib/platform_ui.dart`, và generator liệt kê mọi file dưới `lib/` trong đó; đừng bao giờ sửa tay (RULE-75). Module nào import `package:platform_ui/platform_ui.dart` khi đó viết `Material(elevation: AppElevation.raised(context), …)`.
 
-**Bước 3** — dùng thôi. Khi barrel đã liệt kê nó, mọi feature import `package:core_base_ui/core_base_ui.dart` đều dùng được:
+## 9. Đổi gradient và bóng
 
-```dart
-Material(elevation: AppElevation.raised(context), child: …)
-```
+`AppGradients` đọc màu theme đang chạy, nên gradient đổi màu theo palette. Để đổi nó, sửa danh sách màu trong palette (`primaryGradientColors`), không sửa widget.
 
-## 9. Đổi gradient và shadow
-
-`AppGradients` đọc màu trực tiếp từ theme đang chạy, nên gradient tự đổi màu theo bảng màu:
-
-```dart
-// platform/ui/design_system/lib/src/styles/app_gradients.dart
-static LinearGradient primaryGradient(BuildContext context) {
-  final colors = Theme.of(context).extension<ThemeSystemExtension>()!;
-  return LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: colors.primaryGradientColors,
-  );
-}
-```
-
-Muốn đổi gradient, hãy sửa **danh sách màu** trong bảng màu (`primaryGradientColors`), không sửa widget.
-
-`AppShadows` là ngoại lệ — getter của nó không nhận `BuildContext`. Màu shadow là token `shadow` của palette (đen ở cả hai palette), đọc từ `ThemeSystemExtension.light`, và mỗi cỡ áp alpha riêng của nó:
-
-```dart
-// platform/ui/design_system/lib/src/styles/app_shadows.dart
-static Color get _color => ThemeSystemExtension.light.shadow;
-
-static List<BoxShadow> get sm => [
-  BoxShadow(
-    color: _color.withValues(alpha: 0.05),
-    blurRadius: 4,
-    offset: const Offset(0, 2),
-  ),
-];
-```
-
-> [!NOTE]
-> Trên bảng màu tối, shadow đen gần như vô hình. Nếu sản phẩm của bạn dựa nhiều vào đổ bóng ở chế độ dark, hãy cho `ThemeSystemExtension.dark.shadow` một giá trị riêng và cho các getter này nhận `BuildContext` (`context.colors.shadow`) như các class token khác — cho tới lúc đó cả hai palette dùng chung một màu. `shadow` không phải một `PaletteToken`, nên profile của app không ghi đè được nó.
+`AppShadows` là ngoại lệ: các getter của nó không nhận `BuildContext`. Màu bóng là token `shadow` của palette, đọc từ `ThemeSystemExtension.light`, và mỗi cỡ áp alpha riêng. Trên palette tối, bóng đen gần như vô hình; nếu sản phẩm dựa vào độ cao ở dark mode, cho `dark.shadow` giá trị riêng và cho các getter nhận `BuildContext`. `shadow` không phải `PaletteToken`, nên profile không ghi đè được.
 
 ---
 
 ## Kiểm tra
 
 ```bash
-dart run build_runner build --workspace                 # sau khi đổi font: FontFamily có thêm hằng số mới
-dart tools/barrel_generator/generate.dart platform/ui/design_system/lib   # sau khi thêm một file token
-flutter analyze                                         # No issues found!
-dart tools/arch_check/check.dart                        # R7 / R20: không có extension kích thước trần, không có số thô trong layout
-cd platform/ui/design_system && flutter test
-cd platform/ui/responsive && flutter test
+dart run build_runner build --workspace                 # sau khi đổi font: FontFamily có thêm hằng
+dart tools/barrel_generator/generate.dart platform/ui/lib   # sau khi thêm file token
+flutter analyze
+dart tools/arch_check/check.dart                        # R7 / R20: không extension kích thước trần, không số thô trong layout
+cd platform/ui && flutter test
 ```
 
-Rồi nhìn vào app: hot-restart, đổi qua lại sáng và tối, và thay đổi kích thước cửa sổ. Kiểm tra trên điện thoại nhỏ, điện thoại cao, tablet ở cả hai hướng và một ô chia đôi màn hình. Đổi `designSize` hay một bound scale là mọi màn hình cùng dịch chuyển.
+Rồi nhìn app: hot-restart, bật tắt sáng tối, và đổi kích thước. Kiểm tra điện thoại nhỏ, điện thoại cao, tablet ở cả hai hướng và một ô chia đôi màn hình. Đổi `designSize` hay scale policy làm dịch mọi màn hình cùng lúc.
 
-Checklist review — máy giữ phần nào của mỗi luật được ghi ở dòng registry của luật đó, trong [`../reference/01_rules.md`](../reference/01_rules.md); đây là những mục review vẫn phải kiểm tra:
+Checklist review (registry nói rule nào máy giữ; đây là những gì review vẫn phải kiểm):
 
-- [ ] **RULE-33** · Không hard-code `Color`, `fontSize`, con số spacing hay `BorderRadius` trong widget. Thiếu token? Thêm vào `core_base_ui` thay vì nhét thẳng giá trị. Màu do review giữ — [vì sao](../architecture/02_core.md#màu-do-review-giữ).
-- [ ] **RULE-30** · Mọi kích thước đều scale. `SizedBox(height: 24)` trần là bug; hãy viết `SizedBox(height: context.h(24))` hoặc `context.verticalSpace(24)`.
-- [ ] **RULE-31** · Widget scale hằng số của chính nó, không bao giờ scale tham số. Widget `core_ui_kit` nhận giá trị mà người gọi đã scale, nên `context.w(widget.width)` là bug scale hai lần. Còn giá trị mặc định *của chính nó* thì phải scale. `custom_input_field.dart` thể hiện cả hai trong một biểu thức: `widget.paddingBottom ?? context.h(SharedUiConstants.INPUT_COUNTER_OFFSET_X)`.
-- [ ] **RULE-31** · Không có giá trị đã scale nào bị scale lại. `context.w(AppSpacing.lg(context))` scale hai lần. `AppTextStyles.bodyMediumStyle(context).copyWith(fontSize: ...)` cũng vậy: `ThemeProvider` đã scale mọi bậc, nên ghi đè là vứt bỏ thang đo và ghim cứng một con số. Hãy chọn một bậc khác.
-- [ ] **RULE-33** · Một thang đo được chỉnh bằng cách sửa hằng số `raw*`, không sửa accessor.
-- [ ] **RULE-30** · Không nơi nào chờ kích thước to ra trên tablet. Mặc định mọi hệ số dừng ở 1:1; chỗ dư dành cho layout (§7). Phóng to là opt-in theo từng lớp cửa sổ, có chặn (§6).
-- [ ] **RULE-32** · Layout được chọn theo lớp kích thước cửa sổ — `context.windowSizeClass`, `context.adaptive`, `AdaptiveLayout` — không bao giờ theo đời máy, `Platform.isIOS` hay phép kiểm `shortestSide` tự chế. Một thiết bị có nhiều cửa sổ: Split View, màn hình ngoài, cửa sổ desktop bị resize.
+- [ ] **RULE-33**: không `Color`, `fontSize`, số spacing hay `BorderRadius` hard-code; token thiếu thì thêm vào `platform_ui`, và thang được chỉnh trong hằng `raw*` của nó
+- [ ] **RULE-30**: mọi kích thước đều scale; không gì kỳ vọng kích thước lớn lên trên tablet (lớn lên là tự chọn theo window class)
+- [ ] **RULE-31**: widget scale hằng số của chính nó, không bao giờ tham số, và không giá trị đã scale nào bị scale lại (`context.w(AppSpacing.lg(context))`, hoặc `copyWith(fontSize: …)` trên style của `AppTextStyles`)
+- [ ] **RULE-32**: bố cục chọn theo window size class, không bao giờ theo tên thiết bị hay `Platform.isIOS`
 
 ## Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |:--|:--|:--|
-| Màu mới giật cục thay vì chuyển mượt khi đổi theme | Token mới chưa có dòng trong `lerp` | Thêm nó vào `lerp` (§2) |
-| Chế độ tối vẫn hiện bảng màu mẫu | Mới chỉ sửa `light` | Sửa cả `dark` (§2) |
-| Chữ đậm trông nhoè | Font không kèm file đậm, nên engine tự giả lập | Đóng gói mỗi độ đậm một file trong cùng một family (§3) |
-| `FontFamily.<name>` không tồn tại | Chưa chạy `build_runner` sau khi đổi font trong `pubspec.yaml` | `dart run build_runner build --workspace` (§3) |
-| Chữ bị scale hai lần | Áp `context.sp` lên style lấy từ `AppTextStyles` | Dùng style nguyên trạng (§3) |
-| Mọi thứ co lại trên điện thoại rộng 375 | `designSize` đã bị đổi | Đổi lại, hoặc chấp nhận mọi giá trị giờ tính theo khung mới (§5) |
-| Layout nhảy giữa chiều rộng 839 và 840 px | Hai lớp cửa sổ kề nhau có profile scale khác nhau | Là điều dự kiến khi cho một lớp phóng to; kiểm tra cả hai phía ranh giới (§6) |
-| `AdaptiveSplitView` bỏ qua bản lề máy gập | View không trải hết cửa sổ dọc theo nếp gập | Cho view làm toàn bộ body của route (§7) |
-| Class token mới không hiện ra với feature | Chưa sinh lại barrel | Chạy barrel generator cho `platform/ui/design_system/lib` (§8) |
-| Shadow đen không thấy được ở chế độ tối | `AppShadows` không phụ thuộc context và cả hai palette dùng chung một màu `shadow` | Cho `dark.shadow` một giá trị riêng và cho các getter nhận `BuildContext` (§9) |
+| Màu mới nhảy ngay thay vì mờ dần khi đổi theme | Thiếu mục `lerp` cho token mới | Thêm vào `lerp` (mục 2) |
+| Dark mode vẫn hiện palette mẫu | Chỉ sửa `light` | Sửa cả `dark` (mục 2) |
+| `FontFamily.<name>` không tồn tại | `build_runner` chưa chạy sau khi đổi font trong `pubspec.yaml` | `dart run build_runner build --workspace` (mục 3) |
+| Chữ đậm trông nhòe | Weight bold chưa được bundle nên engine tự tổng hợp | Đưa mỗi weight một file dưới cùng một family (mục 3) |
+| Chữ bị scale hai lần | Áp `context.sp` lên style của `AppTextStyles` | Dùng style như đã trả về (mục 3) |
+| Mọi thứ co lại trên điện thoại rộng 375 | `designSize` đã bị đổi | Hoàn lại, hoặc chấp nhận artboard mới (mục 5) |
+| Bố cục nhảy giữa rộng 839 và 840 px | Các window class kề nhau có scale policy khác nhau | Bình thường khi một class lớn lên; kiểm tra cả hai phía (mục 6) |
+| Bản lề foldable bị `AdaptiveSplitView` bỏ qua | View không trải suốt cửa sổ dọc theo nếp gập | Làm view là toàn bộ thân của route (mục 7) |
+| Class token mới không thấy được từ các module | Chưa sinh lại barrel | Chạy barrel generator cho `platform/ui/lib` (mục 8) |
+| Bóng đen vô hình ở dark mode | `AppShadows` không cần context và hai palette dùng chung một `shadow` | Cho `dark.shadow` giá trị riêng và cho getter nhận `BuildContext` (mục 9) |
 
 ## Liên quan
 
-- Luật: RULE-30, RULE-31, RULE-32, RULE-33, RULE-38 (chữ theo cỡ chữ của OS), RULE-39 (vùng chạm 48 dp; `CustomButton` giữ 48 dp ở mọi độ rộng cửa sổ, có test) — [`../reference/01_rules.md`](../reference/01_rules.md)
-- [`09_localization_theming.md`](09_localization_theming.md) — dùng token trong code widget, và bản dịch theo feature
-- [`../architecture/02_core.md`](../architecture/02_core.md) — `core_base_ui` nằm ở đâu, và vì sao nó không có widget nào; API công khai của `core_responsive`
+- Rule: RULE-30, RULE-31, RULE-32, RULE-33, RULE-38 (chữ theo cỡ chữ của OS), RULE-39 (vùng chạm 48 dp) — [`../reference/01_rules.md`](../reference/01_rules.md)
+- [`09_localization_theming.md`](09_localization_theming.md) — dùng token trong code widget, và bản dịch
+- [`13_app_composition.md`](13_app_composition.md) — `DisplayProfile` và `ThemeProfile` của app
+- [`../architecture/02_core.md`](../architecture/02_core.md) — `platform_ui` nằm đâu và chứa gì

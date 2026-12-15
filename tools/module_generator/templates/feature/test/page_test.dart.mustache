@@ -1,16 +1,23 @@
 {{#isBloc}}
-import 'package:bloc_state_management/bloc_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 {{/isBloc}}
-import 'package:core_base_ui/core_base_ui.dart';
-import 'package:core_responsive/core_responsive.dart';
+import 'package:platform_ui/platform_ui.dart';
+import 'package:platform_ui/platform_ui.dart';
 {{#isProvider}}
-import 'package:domain_core/domain_core.dart';
+import 'package:platform_core/platform_core.dart';
 {{/isProvider}}
-import 'package:{{moduleName}}/{{moduleName}}.dart';
+import 'package:{{moduleName}}/src/feature/pages/{{snakeNameInput}}_page.dart';
+import 'package:{{moduleName}}/src/feature/extensions/l10n_{{snakeNameInput}}_extension.dart';
+{{#isProvider}}
+import 'package:{{moduleName}}/src/feature/provider/{{snakeNameInput}}_provider.dart';
+{{/isProvider}}
+{{#isBloc}}
+import 'package:{{moduleName}}/src/feature/bloc/{{snakeNameInput}}_bloc.dart';
+{{/isBloc}}
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 {{#isProvider}}
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 {{/isProvider}}
 
 /// Pumps [home] the way the app shows a page: under `ResponsiveInit` (every

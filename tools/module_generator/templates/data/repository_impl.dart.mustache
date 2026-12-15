@@ -1,12 +1,9 @@
-import 'package:data_core/data_core.dart';
-{{#hasDomain}}
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_{{snakeNameInput}}/domain_{{snakeNameInput}}.dart';
 import 'package:injectable/injectable.dart';
-{{/hasDomain}}
+import 'package:platform_core/platform_core.dart';
 
-{{#hasDomain}}
-/// Implements [I{{pascalNameInput}}Repository] from `domain_{{snakeNameInput}}`.
+import '../../domain/repositories/i_{{snakeNameInput}}_repository.dart';
+
+/// Implements [I{{pascalNameInput}}Repository] from `src/domain/`.
 ///
 /// Every method goes through [BaseRepository.execute] (async) or
 /// [BaseRepository.executeSync]: a thrown exception becomes
@@ -20,15 +17,3 @@ class {{pascalNameInput}}RepositoryImpl extends BaseRepository
   @override
   Future<Result<void>> ping() => execute<void, void>(() async {});
 }
-{{/hasDomain}}
-{{^hasDomain}}
-/// No `domain_{{snakeNameInput}}` existed when this package was generated.
-/// Create it (`generate.dart 2 {{snakeNameInput}}`), declare it in this
-/// package's `pubspec.yaml`, then add
-/// `implements I{{pascalNameInput}}Repository` and
-/// `@LazySingleton(as: I{{pascalNameInput}}Repository)` to this class.
-///
-/// Every method goes through [BaseRepository.execute] (async) or
-/// [BaseRepository.executeSync], so nothing throws past the data layer.
-class {{pascalNameInput}}RepositoryImpl extends BaseRepository {}
-{{/hasDomain}}

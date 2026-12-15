@@ -15,10 +15,9 @@ the repository; it works on the repository root. In order:
   3. flutter pub get
   4. flutter gen-l10n in every package with an l10n.yaml
   5. dart run build_runner build --workspace
-  6. tools/barrel_generator/generate.dart for every package with a lib/
-     (apps are skipped)
+  6. tools/barrel_generator/generate.dart for every platform/ package
   7. dart tools/composer/composer.dart runners — the runner of every
-     platform an app declares `runner: scaffold` (flutter create in a
+     platform an app's .gitignore lists (flutter create in a
      temporary directory, then the patch set; git ignores the result, so
      `flutter run -d chrome` or `-d linux` works straight away — RULE-83)
 
@@ -155,10 +154,10 @@ void main(List<String> args) async {
     final pkgDir = pubspec.parent.path;
     final lib = Directory('$pkgDir/lib');
     if (!lib.existsSync()) continue;
-    // An app is a composition root, not a library: nothing imports it, and
-    // its `injection.dart` is composer's output — a barrel pass would add an
-    // app barrel and reformat a file `composer verify` compares byte-for-byte.
-    if (File('$pkgDir/app_manifest.yaml').existsSync()) continue;
+    // Only platform packages have a generated barrel. A module's
+    // `lib/<id>.dart` is its hand-written public API, and an app is a
+    // composition root nothing imports.
+    if (!pkgDir.replaceAll(r'\', '/').contains('/platform/')) continue;
     await _runCommand(dartCmd, [
       ...dartArgs,
       'tools/barrel_generator/generate.dart',
@@ -166,7 +165,7 @@ void main(List<String> args) async {
     ]);
   }
 
-  // 7. The generated runners (`runner: scaffold`): a native project per
+  // 7. The generated runners (listed in each app's .gitignore): a native project per
   // platform, never committed — after codegen and the barrels, because the
   // web database assets need the resolved packages, and nothing it writes
   // is Dart a barrel or the CI barrel gate would see.

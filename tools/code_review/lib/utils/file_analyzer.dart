@@ -31,18 +31,20 @@ class FileAnalyzer {
   }
 
   /// Get architecture layer from where the file sits in the workspace:
-  /// `modules/<name>/{domain,data,feature}`, `platform/<group>/<pkg>`, `apps/<id>`.
+  /// `modules/<name>/lib/src/{domain,data,feature,api}`, `platform/<group>/<pkg>`, `apps/<id>`.
   static ArchitectureLayer getArchitectureLayer(String filePath) {
     final p = filePath.replaceAll('\\', '/');
     if (p.contains('/gen/') || p.contains('/generated/')) {
       return ArchitectureLayer.generated;
     }
-    final module = RegExp(r'(^|/)modules/[^/]+/(domain|data|feature)/')
-        .firstMatch(p);
+    final module = RegExp(
+      r'(^|/)modules/[^/]+/lib/src/(domain|data|feature|api)/',
+    ).firstMatch(p);
     if (module != null) {
       return switch (module.group(2)) {
         'domain' => ArchitectureLayer.domain,
         'data' => ArchitectureLayer.data,
+        'api' => ArchitectureLayer.domain,
         _ => ArchitectureLayer.presentation,
       };
     }

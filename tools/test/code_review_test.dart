@@ -61,16 +61,16 @@ void main() {
 
   group('FileAnalyzer.getArchitectureLayer', () {
     const cases = {
-      'modules/auth/domain/lib/a.dart': ArchitectureLayer.domain,
-      'modules/auth/data/lib/a.dart': ArchitectureLayer.data,
-      'modules/auth/feature/lib/a.dart': ArchitectureLayer.presentation,
+      'modules/auth/lib/src/domain/a.dart': ArchitectureLayer.domain,
+      'modules/auth/lib/src/data/a.dart': ArchitectureLayer.data,
+      'modules/auth/lib/src/feature/a.dart': ArchitectureLayer.presentation,
       'platform/foundation/core_di/lib/a.dart': ArchitectureLayer.core,
       'apps/mobile/lib/main.dart': ArchitectureLayer.presentation,
-      'modules/auth/domain/lib/gen/a.dart': ArchitectureLayer.generated,
+      'modules/auth/lib/src/domain/gen/a.dart': ArchitectureLayer.generated,
       'platform/x/lib/generated/a.dart': ArchitectureLayer.generated,
       'somewhere/else/a.dart': ArchitectureLayer.unknown,
-      r'modules\auth\domain\lib\a.dart': ArchitectureLayer.domain,
-      '/abs/checkout/modules/auth/data/lib/a.dart': ArchitectureLayer.data,
+      r'modules\auth\lib\src\domain\a.dart': ArchitectureLayer.domain,
+      '/abs/checkout/modules/auth/lib/src/data/a.dart': ArchitectureLayer.data,
     };
     cases.forEach((path, layer) {
       test('$path is ${layer.displayName}', () {
@@ -163,7 +163,7 @@ void main() {
       'lib/a.dart',
       'lib/generator.dart',
       'lib/testing_utils.dart',
-      'modules/auth/feature/lib/pages/login_page.dart',
+      'modules/auth/lib/src/feature/pages/login_page.dart',
     ];
     for (final path in kept) {
       test('$path is reviewed', () {
@@ -443,13 +443,13 @@ void main() {
       () async {
         final prompt = await PromptService.buildReviewPrompt(
           code: 'class LoginPage {}',
-          filePath: 'modules/auth/feature/lib/pages/login_page.dart',
+          filePath: 'modules/auth/lib/src/feature/pages/login_page.dart',
         );
 
         expect(
           prompt,
           contains(
-            '**File Path**: modules/auth/feature/lib/pages/login_page.dart',
+            '**File Path**: modules/auth/lib/src/feature/pages/login_page.dart',
           ),
         );
         expect(prompt, contains('**File Type**: Page'));
@@ -508,7 +508,7 @@ void main() {
     test('a batch prompt carries every file with its type and layer', () async {
       final prompt = await PromptService.buildBatchReviewPrompt(
         filesContent: {
-          'modules/a/domain/lib/user_entity.dart': 'class User {}',
+          'modules/a/lib/src/domain/user_entity.dart': 'class User {}',
           'apps/mobile/lib/main.dart': 'void main() {}',
         },
         focusAreas: ['style'],
@@ -519,7 +519,7 @@ void main() {
       expect(prompt, contains('Focus specifically on: style.'));
       expect(
         prompt,
-        contains('### File: modules/a/domain/lib/user_entity.dart'),
+        contains('### File: modules/a/lib/src/domain/user_entity.dart'),
       );
       expect(prompt, contains('**Type**: Entity'));
       expect(prompt, contains('**Layer**: Domain Layer'));

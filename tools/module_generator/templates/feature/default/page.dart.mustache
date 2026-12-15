@@ -1,5 +1,5 @@
-import 'package:core_base_ui/core_base_ui.dart';
-import 'package:core_responsive/core_responsive.dart';
+import 'package:platform_ui/platform_ui.dart';
+import 'package:platform_ui/platform_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../extensions/l10n_{{snakeNameInput}}_extension.dart';
@@ -13,7 +13,7 @@ class {{pascalNameInput}}Page extends StatelessWidget {
       appBar: AppBar(
         title: Text(context.l10n{{pascalNameInput}}.title),
       ),
-      // AdaptiveContent (core_responsive) caps the column at a readable width
+      // AdaptiveContent (platform_ui) caps the column at a readable width
       // on a tablet or desktop window and changes nothing on a phone. Sizes
       // and type come from the design system, already scaled through context
       // — never a raw number, and never re-scaled (RULE-30, RULE-31).

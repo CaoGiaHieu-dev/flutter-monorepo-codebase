@@ -1,15 +1,14 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'workspace.dart';
 
-/// One app in the workspace: a directory holding an `app_manifest.yaml`.
+/// One app in the workspace: `apps/<id>/`, holding `lib/app/app_profile.dart`.
 class WorkspaceApp {
   WorkspaceApp(this.id, this.dir);
 
-  /// `app.id` from the manifest — what `--app` matches against.
+  /// The app's folder name under `apps/` — what `--app` matches against.
   final String id;
 
   /// The app's directory, relative to the repository root, `/`-separated.
@@ -18,17 +17,14 @@ class WorkspaceApp {
 
 /// Every app under [root], sorted by id.
 ///
-/// Uses the same marker and the same walk as `composer`
-/// (`tools/shared/workspace.dart`), so the tools agree on what an app is. Relying on a directory *name* is what broke
-/// `firebase_config.dart` and `theme_setting.dart` the day `app/` became
-/// `apps/mobile/`.
+/// Uses the same marker as every tool (`findAppDirs`), so the tools agree on
+/// what an app is.
 List<WorkspaceApp> discoverApps([String root = '.']) {
   final out = <WorkspaceApp>[
-    for (final file in findAppManifests(root))
+    for (final dir in findAppDirs(root))
       WorkspaceApp(
-        ((loadYaml(file.readAsStringSync()) as YamlMap)['app'] as YamlMap)['id']
-            as String,
-        p.split(p.relative(file.parent.path, from: root)).join('/'),
+        p.basename(dir.path),
+        p.split(p.relative(dir.path, from: root)).join('/'),
       ),
   ];
   out.sort((a, b) => a.id.compareTo(b.id));
@@ -47,7 +43,7 @@ WorkspaceApp selectApp(List<String> args, {String root = '.'}) {
   if (apps.isEmpty) {
     stderr.writeln(
       '[ERROR] No app found: nothing in this workspace contains an '
-      'app_manifest.yaml. Run this from the repository root.',
+      'apps/<id>/lib/app/app_profile.dart. Run this from the repository root.',
     );
     exit(1);
   }

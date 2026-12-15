@@ -148,14 +148,14 @@ jobs:
             review --all
           elif [ "$SCOPE" = "domain" ] || [ "$SCOPE" = "data" ]; then
             # One run per module layer: --folder takes a single directory.
-            for dir in modules/*/"$SCOPE"; do
+            for dir in modules/*/lib/src/"$SCOPE"; do
               [ -d "$dir" ] || continue
               review --folder "$dir"
             done
           elif [ "$SCOPE" = "platform" ]; then
             review --folder platform
           elif [ "$SCOPE" = "presentation" ]; then
-            for dir in modules/*/feature apps; do
+            for dir in modules/*/lib/src/feature apps; do
               [ -d "$dir" ] || continue
               review --folder "$dir"
             done

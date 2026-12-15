@@ -34,6 +34,8 @@ env.prod
 /windows/flutter/ephemeral/
 /linux/flutter/ephemeral/
 
-# Generated runners (RULE-83): `composer runners` writes them, git never tracks them.
-# composer:managed:runners — generated from app_manifest.yaml
-# composer:end:runners
+# Generated runners: `composer runners` writes them, git never tracks them.
+# A platform you commit (eject) leaves this list.
+{{#generated}}
+/{{.}}/
+{{/generated}}

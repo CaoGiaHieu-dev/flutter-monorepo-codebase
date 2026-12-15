@@ -157,7 +157,9 @@ class InteractiveService {
         return {'type': 'all', 'description': 'All Dart files'};
 
       case '2':
-        stdout.write('📁 Enter folder path (e.g., modules/auth/domain): ');
+        stdout.write(
+          '📁 Enter folder path (e.g., modules/auth/lib/src/domain): ',
+        );
         final folderPath = stdin.readLineSync()?.trim() ?? '';
         if (folderPath.isEmpty) {
           stdout.writeln('⚠️  No folder specified, using all files');

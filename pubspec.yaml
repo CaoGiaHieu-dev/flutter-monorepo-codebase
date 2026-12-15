@@ -1,43 +1,25 @@
 name: codebase
 publish_to: "none"
 environment:
-  sdk: ">=3.13.3 <4.0.0"
-  flutter: ">=3.47.9"
+  sdk: ">=3.14.3 <4.0.0"
+  flutter: ">=3.50.3"
 
 workspace:
-  # composer:managed:workspace — generated from app_manifest.yaml
   - apps/admin
   - apps/mobile
-  - modules/auth/api
-  - modules/auth/data
-  - modules/auth/domain
-  - modules/auth/feature
-  - modules/cache/data
-  - modules/cache/domain
-  - modules/dashboard/feature
-  - modules/home/api
-  - modules/home/feature
-  - modules/onboarding/feature
-  - modules/settings/feature
-  - modules/splash/feature
-  - platform/foundation/common
-  - platform/foundation/contracts
-  - platform/foundation/kernel
-  - platform/infra/database
-  - platform/infra/network
-  - platform/infra/notifications
-  - platform/infra/storage
-  - platform/layers/data
-  - platform/layers/domain
-  - platform/shell/adapters
-  - platform/shell/app_shell
-  - platform/state/bloc
-  - platform/state/provider
-  - platform/ui/design_system
-  - platform/ui/responsive
-  - platform/ui/ui_kit
+  - modules/auth
+  - modules/cache
+  - modules/dashboard
+  - modules/home
+  - modules/onboarding
+  - modules/settings
+  - modules/splash
+  - platform/core
+  - platform/infra
+  - platform/notifications
+  - platform/shell
+  - platform/ui
   - tools
-  # composer:end:workspace
 
 dev_dependencies:
   flutter_lints: ^6.0.0

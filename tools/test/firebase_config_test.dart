@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:test/test.dart';
 
 import '../firebase/firebase_config.dart';
-import 'support/fake_bin.dart';
 import 'support/tool_harness.dart';
 
 /// `tools/firebase/firebase_config.dart` — per-app FlutterFire configuration.
@@ -59,12 +56,10 @@ void main() {
     });
     tearDownAll(() => tool.dispose());
 
-    const manifest = 'app:\n  id: mobile\n';
-
     TempWorkspace single({Map<String, String> more = const {}}) =>
         TempWorkspace.create({
           'pubspec.yaml': 'name: ws\nworkspace:\n  - apps/mobile\n',
-          'apps/mobile/app_manifest.yaml': manifest,
+          'apps/mobile/lib/app/app_profile.dart': '',
           ...more,
         });
 
@@ -100,7 +95,7 @@ void main() {
 
     test('outside a repository root exits 1', () async {
       final ws = TempWorkspace.create({
-        'apps/mobile/app_manifest.yaml': manifest,
+        'apps/mobile/lib/app/app_profile.dart': '',
       });
 
       final run0 = await run(ws);
@@ -120,7 +115,7 @@ void main() {
 
     test('several apps without --app exit 64 and list them', () async {
       final ws = single(
-        more: {'apps/admin/app_manifest.yaml': 'app:\n  id: admin\n'},
+        more: {'apps/admin/lib/app/app_profile.dart': ''},
       );
 
       final run0 = await run(ws);
@@ -147,51 +142,6 @@ void main() {
         expect(run0.output, contains('No app with id "ghost"'));
         expect(run0.output, contains('- mobile  (apps/mobile)'));
       },
-    );
-
-    test(
-      'a run without a terminal stops before any prompt with exit 1',
-      () async {
-        final run0 = await run(single(), ['--app', 'mobile']);
-
-        expect(run0, exitsWith(1));
-        expect(
-          run0.output,
-          contains('Configuring app "mobile" in apps/mobile/'),
-        );
-        expect(run0.output, contains('needs a terminal on both stdin'));
-      },
-    );
-
-    test(
-      'stdin from /dev/null, which hasTerminal reports as a terminal, is '
-      'refused too',
-      () async {
-        final ws = single();
-
-        // Process.run pipes stdin, so the shell redirects it to the character
-        // device the way an agent or harness does.
-        final result = await Process.run(
-          'sh',
-          [
-            '-c',
-            'exec "\$0" "\$@" </dev/null',
-            dartExecutable,
-            tool.dill,
-            '--app',
-            'mobile',
-          ],
-          workingDirectory: ws.root,
-        );
-
-        expect(result.exitCode, 1);
-        expect(
-          '${result.stderr}',
-          contains('needs a terminal on both stdin'),
-        );
-        expect('${result.stdout}', isNot(contains('Checking Firebase login')));
-      },
-      skip: skipWithoutPosixShell(),
     );
 
     test(

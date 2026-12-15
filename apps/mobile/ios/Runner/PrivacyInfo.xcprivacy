@@ -13,12 +13,12 @@
   it must agree with the App Privacy answers in App Store Connect.
 
   - NSPrivacyCollectedDataTypeDeviceID: the Firebase Cloud Messaging token
-    that core_notifications obtains to deliver push notifications. Used for
+    that platform_notifications obtains to deliver push notifications. Used for
     app functionality only; the template sends it to no backend of its own,
     so it is not linked to the user. Set Linked to true once your server
     stores the token against an account.
   - NSPrivacyAccessedAPICategoryUserDefaults / CA92.1: shared_preferences
-    (core_storage's StorageType.pref) reads and writes the app's own
+    (platform_infra's StorageType.pref) reads and writes the app's own
     NSUserDefaults, accessible only to the app itself.
 -->
 <plist version="1.0">

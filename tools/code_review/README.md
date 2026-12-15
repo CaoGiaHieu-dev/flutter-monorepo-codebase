@@ -56,7 +56,7 @@ dart tools/code_review/code_review.dart --changed
 - **Review a folder**:
   ```bash
   # Only the domain layer (the most important one)
-  dart tools/code_review/code_review.dart --folder modules/auth/domain
+  dart tools/code_review/code_review.dart --folder modules/auth/lib/src/domain
   ```
 - **Review the files staged for commit**:
   ```bash
@@ -97,10 +97,10 @@ dart tools/code_review/code_review.dart --changed
 2.  **Layer by layer (weekly)**:
     ```bash
     # Monday: the domain layer
-    dart tools/code_review/code_review.dart --folder modules/auth/domain --focus architecture
+    dart tools/code_review/code_review.dart --folder modules/auth/lib/src/domain --focus architecture
 
     # Wednesday: the data layer
-    dart tools/code_review/code_review.dart --folder modules/auth/data
+    dart tools/code_review/code_review.dart --folder modules/auth/lib/src/data
     ```
 3.  **Before a release**:
     ```bash
@@ -149,12 +149,12 @@ Use this checklist to self-review your code.
 
 ### 🏛️ Architecture
 - [ ] **Dependency rule**: Does the code break `Presentation → Domain ← Data`?
-- [ ] **Pure Domain layer**: Does the Domain layer import `flutter`, `dart:ui`, `dio`, `retrofit` or any `core_*` package? (Forbidden.)
+- [ ] **Pure Domain layer**: Does the Domain layer import `flutter`, `dart:ui`, `dio`, `retrofit` or any workspace package other than `package:platform_core/domain.dart`? (Forbidden.)
 
 ### 🧬 Per layer
-- **Core**: No direct `SharedPreferences` (go through `core_storage`'s `StorageManager` + `StorageValue<T>`). `platform/*` must NOT depend on a package under `modules/`, nor on `domain_core` / `data_core` beyond the four approved edges (arch_check R1, RULE-01).
+- **Core**: No direct `SharedPreferences` (go through `platform_infra`'s `StorageManager` + `StorageValue<T>`). `platform/*` must NOT depend on a package under `modules/` (arch_check R1, RULE-01).
 - **Domain**: An `Entity` stays pure (no `statusCode`, `message`). A `Repository` returns `Future<Result<T>>`.
-- **Data**: A `RepositoryImpl` `implements` the Domain interface and wraps every call in `BaseRepository`'s `execute()` / `executeSync()` (`data_core`).
+- **Data**: A `RepositoryImpl` `implements` the Domain interface and wraps every call in `BaseRepository`'s `execute()` / `executeSync()` (`platform_core`).
 - **Presentation**: A `Provider` must NOT hold UI controllers. Async calls go through `executeOperation`.
 
 ### 💅 Naming & style

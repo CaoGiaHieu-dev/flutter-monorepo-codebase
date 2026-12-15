@@ -1,98 +1,90 @@
-<!-- translated-from: docs/en/getting-started/04_first_feature_tutorial.md@8240431 -->
-# 04 · Tutorial: Feature đầu tiên của bạn trong 30 phút
+<!-- translated-from: docs/en/getting-started/04_first_feature_tutorial.md@63804d7 -->
+# 04 · Hướng dẫn: Feature đầu tiên trong 30 phút
 
 ## Mục tiêu
 
-Bạn dựng một module **notes** nhỏ, từ đầu tới cuối. Nó có một màn hình liệt kê ghi chú. Một use case cấp dữ liệu cho màn hình, một repository cấp cho use case, và một data source giả cấp cho repository. Home có thêm một nút mở màn hình đó.
+Bạn xây một module `notes` nhỏ, từ đầu đến cuối. Nó có một màn hình liệt kê ghi chú. Một use case cấp dữ liệu cho màn hình, một repository cấp cho use case, và một data source giả cấp cho repository. Home có thêm một nút mở màn hình đó.
 
-Sau đó bạn chạy mọi CI gate, build app, rồi gỡ module ra. Bạn chạm vào mỗi tầng một lần: feature, domain, data và một package API của module. Mỗi bước đều nói rõ chạy lệnh gì và bạn sẽ thấy gì.
+Sau đó bạn chạy các gate CI, build app, và gỡ module đi lần nữa. Bạn chạm vào từng tầng của một module một lần: `src/domain`, `src/data`, `src/feature` và `src/api`. Mỗi bước nói rõ chạy gì và bạn sẽ thấy gì.
 
-Mất khoảng 30 phút. Phần lớn thời gian là chờ generator và `build_runner` chạy.
+Mất khoảng 30 phút. Phần lớn là thời gian generator và `build_runner` làm việc.
 
 ## Điều kiện cần
 
-- **Đã cài đặt xong.** [`01_setup.md`](01_setup.md) đã hoàn tất, hoặc ít nhất `dart tools/workspace_setup/configure.dart --stub-firebase` đã chạy xong.
-- **Cây thư mục sạch.** `git status` không in gì. Bước cuối dùng git để hoàn tác mọi thứ.
-- **Chạy lệnh từ thư mục gốc repo.** Bước nào cần thư mục khác sẽ ghi rõ `cd`.
-- **Không cần đọc gì trước.** Mỗi bước có link tới hướng dẫn giải thích nó, nếu bạn muốn biết vì sao.
+- **Đã cài đặt xong.** [`01_setup.md`](01_setup.md) đã hoàn tất, hoặc ít nhất `dart tools/workspace_setup/configure.dart --stub-firebase` đã chạy đến cuối.
+- **Cây làm việc sạch.** `git status` không in gì. Bước cuối dùng git để hoàn tác mọi thứ.
+- **Lệnh chạy từ thư mục gốc repo.** Bước nào cần thư mục khác thì có `cd`.
 
 ---
 
-## 1. Sinh feature
+## 1. Sinh module
 
 ```bash
-dart tools/module_generator/generate.dart 1 notes "" 1 1 --apps mobile
+dart tools/module_generator/generate.dart notes --apps mobile
 ```
 
-Các tham số là: `1` một feature, `notes` tên của nó, `""` không có tiền tố package, `1` Provider, `1` một route dạng stack (`IFeatureRouteModule`). `--apps mobile` giữ module ngoài `apps/admin`.
+Mặc định đúng là thứ hướng dẫn này cần: Provider cho logic màn hình và một route stack. (`--sm bloc` chọn BLoC, `--route tab` chọn một tab điều hướng, `--no-ui` bỏ tầng feature; mọi tùy chọn: [`../reference/03_tooling.md`](../reference/03_tooling.md).) `--apps mobile` giữ module ngoài `apps/admin`.
 
-Lệnh chạy `pub get`, sinh code và lượt barrel cho package mới, nên hãy cho nó một hai phút. Nó kết thúc bằng:
-
-```text
-[V] Module "feature_notes" created.
-```
-
-Sau đó nó in danh sách "What is left for you to do by hand". Bạn có thể bỏ qua: page, provider và route đã được điền sẵn. Mục 3 của danh sách chính là bước 9 bên dưới: các feature khác tới màn hình này qua một navigator nằm trong package API riêng của module (RULE-22).
-
-Xem những gì đã thay đổi:
+Nó ghi ra một package, `modules/notes`, thêm vào workspace gốc, vào `apps/mobile/pubspec.yaml` và vào `apps/mobile/lib/di/injection.dart`, rồi chạy `pub get`, `gen-l10n` và `build_runner`. Chờ một hai phút. Nó kết thúc bằng `Done. Next: cd modules/notes && flutter test`. Xem điều gì đã đổi:
 
 ```bash
 git status --short
 ```
 
 ```text
- M apps/mobile/README.md
- M apps/mobile/app_manifest.yaml
  M apps/mobile/lib/di/injection.dart
  M apps/mobile/pubspec.yaml
  M pubspec.yaml
 ?? modules/notes/
 ```
 
-Generator đã thêm `- { id: notes, layers: [feature] }` vào manifest của mobile. Rồi nó chạy `composer sync`, lệnh này viết lại bốn file còn lại: danh sách `workspace:` ở gốc, các path dependency của app, `injection.dart` và báo cáo được sinh trong README của app. Đừng bao giờ sửa tay chúng (RULE-16).
+Module là một package, các tầng là các thư mục:
+
+```text
+modules/notes/
+  lib/notes.dart                public API: exports src/api/** only
+  lib/di/module.dart            @InjectableInit.microPackage()
+  lib/src/api/navigators/       NotesNavigator: how other modules open the screen
+  lib/src/domain/repositories/  INotesRepository (a ping() stub)
+  lib/src/data/repositories_impl/  NotesRepositoryImpl (a ping() stub)
+  lib/src/feature/              page, provider, route, navigator impl, l10n
+  assets/language/{en,vi}.arb   l10n.yaml
+  test/feature/                 a page test and a provider test
+```
 
 Chạy các test mà generator đã viết:
 
 ```bash
-cd modules/notes/feature && flutter test && cd -
+cd modules/notes && flutter test && cd -
 ```
 
-Kết quả mong đợi: `All tests passed!`.
+Kỳ vọng `All tests passed!`.
 
-## 2. Sinh package domain và data
+## 2. Viết domain: entity, contract, use case
 
-```bash
-dart tools/module_generator/generate.dart 2 notes --apps mobile
-dart tools/module_generator/generate.dart 3 notes --apps mobile
-```
-
-Sinh domain trước, vì package data phụ thuộc vào nó. Mỗi lần chạy kết thúc bằng `[V] Module "domain_notes" created.` (rồi tới `data_notes`). Dòng trong manifest giờ là `- { id: notes, layers: [data, domain, feature] }`.
-
-Mỗi package có sẵn một stub: `INotesRepository` với phương thức giữ chỗ `ping()`, và `NotesRepositoryImpl`. Bạn sẽ thay cả hai ngay sau đây.
-
-## 3. Viết domain: entity, hợp đồng, use case
-
-Domain là Dart thuần: không Flutter, không Dio, không `core_*` (RULE-03). `pubspec.yaml` được sinh ra chỉ liệt kê những gì stub được sinh ra import (RULE-06), nên hãy khai báo Freezed trước khi viết entity. Trong `pubspec.yaml` của `domain_notes`, thêm một mục vào mỗi trong hai phần. Các version lấy từ catalog, trong `pubspec_dependencies.yaml` (RULE-74):
+Domain là Dart thuần: không Flutter, không Dio, và import workspace duy nhất là `package:platform_core/domain.dart` (RULE-03, `arch_check` R2). `pubspec.yaml` được sinh chỉ liệt kê những gì các file được sinh import (RULE-06), nên hãy khai báo Freezed và JSON trước khi viết entity. Trong `pubspec.yaml` của module, thêm vào các mục đã có (version lấy từ catalog, RULE-74):
 
 ```yaml
-# modules/notes/domain/pubspec.yaml — add an entry under each existing section
+# modules/notes/pubspec.yaml — add under each existing section
 dependencies:
   freezed_annotation: "^3.1.0"
+  json_annotation: "^4.12.0"
 
 dev_dependencies:
-  freezed: "^4.0.1"
+  freezed: "^4.0.3"
+  json_serializable: "^6.15.2"
 ```
 
 Tạo entity:
 
 ```dart
-// modules/notes/domain/lib/src/entities/note_entity.dart
+// modules/notes/lib/src/domain/entities/note_entity.dart
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'note_entity.freezed.dart';
 
-/// One note, as the business rules see it. No JSON here: parsing is the
-/// data layer's job.
+/// One note, as the business rules see it. No JSON here: parsing is the data
+/// layer's job.
 @freezed
 abstract class NoteEntity with _$NoteEntity {
   const NoteEntity._();
@@ -102,26 +94,26 @@ abstract class NoteEntity with _$NoteEntity {
 }
 ```
 
-Thay hợp đồng repository được sinh sẵn. Mọi method đều trả về một `Result`:
+Thay contract repository được sinh. Mọi method trả về một `Result`:
 
 ```dart
-// modules/notes/domain/lib/src/repositories/i_notes_repository.dart
-import 'package:domain_core/domain_core.dart';
+// modules/notes/lib/src/domain/repositories/i_notes_repository.dart
+import 'package:platform_core/domain.dart';
 
 import '../entities/note_entity.dart';
 
-/// Implemented by `NotesRepositoryImpl` in `data_notes`.
+/// Implemented by `NotesRepositoryImpl` in `src/data/`.
 abstract class INotesRepository {
   Future<Result<List<NoteEntity>>> getNotes();
 }
 ```
 
-Tạo use case. Nó là factory `@injectable` và chỉ làm một việc (RULE-49):
+Tạo use case. Nó là một factory `@injectable` và làm đúng một việc (RULE-49):
 
 ```dart
-// modules/notes/domain/lib/src/usecases/get_notes_usecase.dart
-import 'package:domain_core/domain_core.dart';
+// modules/notes/lib/src/domain/usecases/get_notes_usecase.dart
 import 'package:injectable/injectable.dart';
+import 'package:platform_core/domain.dart';
 
 import '../entities/note_entity.dart';
 import '../repositories/i_notes_repository.dart';
@@ -140,34 +132,16 @@ class GetNotesUseCase extends BaseUseCase<List<NoteEntity>, NoParams> {
 }
 ```
 
-## 4. Viết tầng data: model, data source giả, repository
+## 3. Viết tầng data: model, data source giả, repository
 
-Package data cũng cần làm như vậy: model của nó dùng Freezed và JSON. Trong `pubspec.yaml` của `data_notes`, thêm:
-
-```yaml
-# modules/notes/data/pubspec.yaml — add an entry under each existing section
-dependencies:
-  freezed_annotation: "^3.1.0"
-  json_annotation: "^4.12.0"
-
-dev_dependencies:
-  freezed: "^4.0.1"
-  json_serializable: "^6.14.1"
-```
-
-Rồi resolve workspace:
-
-```bash
-flutter pub get
-```
-
-Model đọc JSON và tự map sang entity:
+Model parse JSON và tự ánh xạ sang entity. Bên trong một module, các file import nhau theo đường dẫn tương đối:
 
 ```dart
-// modules/notes/data/lib/src/models/note_model.dart
-import 'package:data_core/data_core.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/lib/src/data/models/note_model.dart
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:platform_core/platform_core.dart';
+
+import '../../domain/entities/note_entity.dart';
 
 part 'note_model.freezed.dart';
 part 'note_model.g.dart';
@@ -189,10 +163,10 @@ abstract class NoteModel with _$NoteModel implements BaseModel<NoteEntity> {
 }
 ```
 
-Data source là bản giả, trả về hai ghi chú từ bộ nhớ. Nó trả về model, không bao giờ trả entity (RULE-41). Thư mục là `data_sources/`, không bao giờ là `datasources/` (RULE-40):
+Data source là một bản giả phục vụ hai ghi chú từ bộ nhớ. Nó trả về model, không bao giờ entity (RULE-41). Thư mục là `data_sources/`, không bao giờ `datasources/` (RULE-40):
 
 ```dart
-// modules/notes/data/lib/src/data_sources/local/notes_local_data_source.dart
+// modules/notes/lib/src/data/data_sources/local/notes_local_data_source.dart
 import 'package:injectable/injectable.dart';
 
 import '../../models/note_model.dart';
@@ -202,7 +176,7 @@ abstract class INotesLocalDataSource {
 }
 
 /// A fake: serves two notes from memory. Swap it for a Retrofit data source
-/// (`data_sources/remote/`) or a Drift one later — the repository and
+/// (`data_sources/remote/`) or a Drift one later; the repository and
 /// everything above it stay the same.
 @LazySingleton(as: INotesLocalDataSource)
 class NotesLocalDataSource implements INotesLocalDataSource {
@@ -214,15 +188,15 @@ class NotesLocalDataSource implements INotesLocalDataSource {
 }
 ```
 
-Thay repository được sinh sẵn. `execute()` biến mọi lỗi bị ném thành `Failure`, còn `mapper` biến model thành entity (RULE-42):
+Thay repository được sinh. `execute()` biến mọi lỗi bị ném thành một `Failure`, và `mapper` biến model thành entity (RULE-42):
 
 ```dart
-// modules/notes/data/lib/src/repositories_impl/notes_repository_impl.dart
-import 'package:data_core/data_core.dart';
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/lib/src/data/repositories_impl/notes_repository_impl.dart
 import 'package:injectable/injectable.dart';
+import 'package:platform_core/platform_core.dart';
 
+import '../../domain/entities/note_entity.dart';
+import '../../domain/repositories/i_notes_repository.dart';
 import '../data_sources/local/notes_local_data_source.dart';
 import '../models/note_model.dart';
 
@@ -242,48 +216,18 @@ class NotesRepositoryImpl extends BaseRepository implements INotesRepository {
 }
 ```
 
-## 5. Sinh code và barrel
+## 4. Inject use case vào provider
 
-```bash
-dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/notes/domain/lib
-dart tools/barrel_generator/generate.dart modules/notes/data/lib
-```
-
-`build_runner` viết các file Freezed, JSON và DI. Sau đó barrel generator export các file mới của bạn, nên `package:domain_notes/domain_notes.dart` giờ đã có `NoteEntity` và `GetNotesUseCase`. Barrel luôn chạy sau codegen (RULE-75).
-
-Kiểm tra lát cắt này:
-
-```bash
-flutter analyze modules/notes
-```
-
-Kết quả mong đợi: `No issues found!`.
-
-## 6. Inject use case vào provider
-
-Feature phải khai báo domain mà nó dùng (RULE-06). Trong `modules/notes/feature/pubspec.yaml`, thêm `domain_notes` dưới `dependencies:`, ngay sau `domain_core`:
-
-```yaml
-# modules/notes/feature/pubspec.yaml — under dependencies:
-  domain_notes:
-    path: ../domain
-```
-
-Rồi resolve workspace:
-
-```bash
-flutter pub get
-```
-
-Thay provider được sinh sẵn. Use case đi vào qua constructor, không bao giờ qua `getIt` (RULE-11). Provider vẫn là factory `@injectable`, vì nó thuộc về một màn hình (RULE-10):
+Thay provider được sinh. Use case đến qua constructor, không bao giờ qua `getIt` (RULE-11). Provider vẫn là một factory `@injectable`, vì nó thuộc về một màn hình (RULE-10):
 
 ```dart
-// modules/notes/feature/lib/src/provider/notes_provider.dart
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/lib/src/feature/provider/notes_provider.dart
 import 'package:injectable/injectable.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_core/platform_core.dart';
+import 'package:platform_ui/platform_ui.dart';
+
+import '../../domain/entities/note_entity.dart';
+import '../../domain/usecases/get_notes_usecase.dart';
 
 @injectable
 class NotesProvider extends BaseProvider<List<NoteEntity>> {
@@ -291,7 +235,7 @@ class NotesProvider extends BaseProvider<List<NoteEntity>> {
 
   final GetNotesUseCase _getNotes;
 
-  /// Called once, right after construction — `BaseProvider` schedules it.
+  /// Called once, right after construction: `BaseProvider` schedules it.
   @override
   Future<void> initialize() async {
     await super.initialize();
@@ -302,14 +246,13 @@ class NotesProvider extends BaseProvider<List<NoteEntity>> {
 }
 ```
 
-`executeOperation` hiện loading, chạy use case và lưu dữ liệu của nó. Route vẫn tạo provider bằng `getIt<NotesProvider>()`. Giờ lời gọi đó dựng cả chuỗi: provider, use case, repository, data source.
+`executeOperation` hiện trạng thái loading, chạy use case và lưu dữ liệu của nó. Route (`notes_route_module.dart`) vẫn tạo provider bằng `getIt<NotesProvider>()`; lời gọi đó giờ dựng cả chuỗi: provider, use case, repository, data source.
 
-## 7. Hiện danh sách trên page
+## 5. Hiển thị danh sách trên trang
 
-Mọi chuỗi hiển thị đều lấy từ các file ARB của feature (RULE-34), với key dạng `lowerCamelCase` (RULE-35). Thay cả hai file:
+Mọi chuỗi nhìn thấy đều đến từ các file ARB của module (RULE-34), với key `lowerCamelCase` (RULE-35). Thay cả hai file, `en.arb` và `vi.arb` trong thư mục `assets/language/` của module:
 
 ```json
-// modules/notes/feature/assets/language/en.arb
 {
   "@@locale": "en",
   "title": "Notes",
@@ -318,7 +261,6 @@ Mọi chuỗi hiển thị đều lấy từ các file ARB của feature (RULE-3
 ```
 
 ```json
-// modules/notes/feature/assets/language/vi.arb
 {
   "@@locale": "vi",
   "title": "Ghi chú",
@@ -326,22 +268,14 @@ Mọi chuỗi hiển thị đều lấy từ các file ARB của feature (RULE-3
 }
 ```
 
-Dòng `//` phía trên mỗi khối chỉ để nêu tên file. ARB là JSON thuần, nên đừng dán dòng đó vào. Rồi sinh phần Dart:
-
-```bash
-cd modules/notes/feature && flutter gen-l10n && cd -
-```
-
-Thay page được sinh sẵn. Mọi kích thước đều đi qua `context` hoặc một design token (RULE-30, RULE-33):
+Thay trang được sinh. Mọi kích thước đi qua `context` hoặc một design token (RULE-30, RULE-33):
 
 ```dart
-// modules/notes/feature/lib/src/pages/notes_page.dart
-import 'package:core_base_ui/core_base_ui.dart';
-import 'package:core_responsive/core_responsive.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/lib/src/feature/pages/notes_page.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 
+import '../../domain/entities/note_entity.dart';
 import '../extensions/l10n_notes_extension.dart';
 import '../provider/notes_provider.dart';
 
@@ -354,8 +288,8 @@ class NotesPage extends StatelessWidget {
       appBar: AppBar(title: Text(context.l10nNotes.title)),
       body: BaseViewWidget<NotesProvider, List<NoteEntity>>(
         // A failed first load has no data yet: without this it would fall back
-        // to `emptyWidget` and read "No notes yet". `message` is an English
-        // diagnostic and is never shown (RULE-34).
+        // to the empty state. `message` is an English diagnostic and is never
+        // shown (RULE-34).
         onErrorBuilder: (context, notes, message, child) =>
             Center(child: Text(context.l10n.somethingWentWrong)),
         emptyWidget: (context, child) => _empty(context),
@@ -390,26 +324,30 @@ class NotesPage extends StatelessWidget {
 }
 ```
 
-`onErrorBuilder` là thứ hiện ra khi lần tải đầu thất bại: provider chưa có dữ liệu, nên thiếu nó thì page sẽ lùi về `emptyWidget` và nói với người dùng rằng chưa có ghi chú nào — page được generator sinh ra cũng làm như vậy, với chuỗi toàn cục `somethingWentWrong`. Page không tự tạo provider. Route đã làm việc đó, nên bọc thêm lần nữa ở đây sẽ tạo instance thứ hai (RULE-21).
+Trang không tự tạo provider của nó: route đã làm việc đó, và bọc lại ở đây sẽ tạo ra một instance thứ hai (RULE-21).
 
-Constructor của provider đã đổi, nên phần đăng ký DI của nó phải được sinh lại:
+## 6. Sinh code
+
+Pubspec, các file ARB và constructor của provider đều đã đổi, nên hãy sinh lại:
 
 ```bash
+flutter pub get
+(cd modules/notes && flutter gen-l10n)
 dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/notes/feature/lib
 ```
 
-## 8. Cập nhật test và thêm test của riêng bạn
+`build_runner` ghi các file Freezed, JSON và DI. Không có barrel nào để sinh lại: `lib/notes.dart` viết tay và chỉ export navigator. Hai test được sinh vẫn dựng `NotesProvider()` không có tham số, nên chưa compile được; bước kế tiếp thay chúng.
 
-Test được sinh sẵn dựng `NotesProvider()` không tham số, nên giờ chúng không compile được nữa. Hãy đưa cho chúng một repository giả. Ở repo này fake được viết tay; không dùng thư viện mock nào (RULE-61).
+## 7. Cập nhật test và thêm test của bạn
+
+Cho các test một repository giả. Fake viết tay; repo không dùng thư viện mock (RULE-61).
 
 ```dart
-// modules/notes/feature/test/fake_notes_repository.dart
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/test/feature/fake_notes_repository.dart
+import 'package:notes/src/domain/entities/note_entity.dart';
+import 'package:notes/src/domain/repositories/i_notes_repository.dart';
+import 'package:platform_core/domain.dart';
 
-/// A hand-written fake (the repo uses no mocking library): returns whatever
-/// [result] holds.
 class FakeNotesRepository implements INotesRepository {
   FakeNotesRepository(this.result);
 
@@ -423,11 +361,12 @@ class FakeNotesRepository implements INotesRepository {
 Thay test của provider:
 
 ```dart
-// modules/notes/feature/test/notes_provider_test.dart
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_notes/domain_notes.dart';
-import 'package:feature_notes/feature_notes.dart';
+// modules/notes/test/feature/notes_provider_test.dart
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes/src/domain/entities/note_entity.dart';
+import 'package:notes/src/domain/usecases/get_notes_usecase.dart';
+import 'package:notes/src/feature/provider/notes_provider.dart';
+import 'package:platform_core/domain.dart';
 
 import 'fake_notes_repository.dart';
 
@@ -453,40 +392,42 @@ void main() {
 }
 ```
 
-Thay test của page. Page phải nằm dưới `ResponsiveInit`, vì mọi kích thước trong nó đều đi qua `context` (RULE-62):
+Thay test của trang. Trang phải nằm dưới `ResponsiveInit`, vì mọi kích thước trong nó đi qua `context` (RULE-62):
 
 ```dart
-// modules/notes/feature/test/notes_page_test.dart
-import 'package:core_base_ui/core_base_ui.dart';
-import 'package:core_responsive/core_responsive.dart';
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_notes/domain_notes.dart';
-import 'package:feature_notes/feature_notes.dart';
+// modules/notes/test/feature/notes_page_test.dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:notes/src/domain/entities/note_entity.dart';
+import 'package:notes/src/domain/usecases/get_notes_usecase.dart';
+import 'package:notes/src/feature/extensions/l10n_notes_extension.dart';
+import 'package:notes/src/feature/pages/notes_page.dart';
+import 'package:notes/src/feature/provider/notes_provider.dart';
+import 'package:platform_core/platform_core.dart';
+import 'package:platform_ui/platform_ui.dart';
 
 import 'fake_notes_repository.dart';
 
-/// Pumps [NotesPage] the way the route shows it: under `ResponsiveInit`,
-/// with this feature's localizations, and its provider created above it.
+/// Pumps [NotesPage] the way the route shows it: under `ResponsiveInit`, with
+/// the app-wide and this module's localizations, its provider created above it.
 Future<void> _pumpPage(
   WidgetTester tester, {
-  List<NoteEntity> notes = const [NoteEntity(id: '1', title: 'Hello')],
-  Result<List<NoteEntity>>? result,
+  Result<List<NoteEntity>> result = const Result.success([
+    NoteEntity(id: '1', title: 'Hello'),
+  ]),
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: ThemeData(extensions: [ThemeSystemExtension.light]),
       localizationsDelegates: [
         ...AppLocalizations.localizationsDelegates,
-        ...FeatureNotesLocalizations.localizationsDelegates,
+        ...NotesLocalizations.localizationsDelegates,
       ],
-      supportedLocales: FeatureNotesLocalizations.supportedLocales,
+      supportedLocales: NotesLocalizations.supportedLocales,
       builder: (context, child) => ResponsiveInit(child: child!),
       home: ChangeNotifierProvider(
-        create: (_) => NotesProvider(
-          GetNotesUseCase(FakeNotesRepository(result ?? Result.success(notes))),
-        ),
+        create: (_) =>
+            NotesProvider(GetNotesUseCase(FakeNotesRepository(result))),
         child: const NotesPage(),
       ),
     ),
@@ -500,9 +441,7 @@ void main() {
   ) async {
     await _pumpPage(tester);
 
-    final l10n = FeatureNotesLocalizations.of(
-      tester.element(find.byType(NotesPage)),
-    )!;
+    final l10n = NotesLocalizations.of(tester.element(find.byType(NotesPage)))!;
     expect(
       find.descendant(of: find.byType(AppBar), matching: find.text(l10n.title)),
       findsOneWidget,
@@ -511,16 +450,15 @@ void main() {
   });
 
   testWidgets('says so when there are no notes', (tester) async {
-    await _pumpPage(tester, notes: const []);
+    await _pumpPage(tester, result: const Result.success([]));
 
-    final l10n = FeatureNotesLocalizations.of(
-      tester.element(find.byType(NotesPage)),
-    )!;
+    final l10n = NotesLocalizations.of(tester.element(find.byType(NotesPage)))!;
     expect(find.text(l10n.emptyNotes), findsOneWidget);
   });
 
-  testWidgets('a failed load shows a translated sentence, not the '
-      'diagnostic', (tester) async {
+  testWidgets('a failed load shows a translated sentence, not the diagnostic', (
+    tester,
+  ) async {
     await _pumpPage(
       tester,
       result: const Result.failure(
@@ -533,30 +471,19 @@ void main() {
     )!.somethingWentWrong;
     expect(find.text(sentence), findsOneWidget);
     expect(find.text('HTTP 500: upstream stack trace'), findsNothing);
-    expect(find.text('No notes yet'), findsNothing);
-  });
-
-  testWidgets('lays out on a phone and on a tablet', (tester) async {
-    addTearDown(tester.view.reset);
-    for (final size in const [Size(360, 740), Size(1280, 800)]) {
-      tester.view
-        ..physicalSize = size
-        ..devicePixelRatio = 1;
-      await _pumpPage(tester);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(NotesPage), findsOneWidget);
-    }
   });
 }
 ```
 
-Giờ hãy thêm một test của riêng bạn, cho repository. Nó nằm trong thư mục `test/` của chính package data (RULE-60). Tạo thư mục và file:
+Thêm một test của riêng bạn cho repository, trong thư mục `test/data/` (RULE-60):
 
 ```dart
-// modules/notes/data/test/notes_repository_impl_test.dart
-import 'package:data_notes/data_notes.dart';
-import 'package:domain_notes/domain_notes.dart';
+// modules/notes/test/data/notes_repository_impl_test.dart
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notes/src/data/data_sources/local/notes_local_data_source.dart';
+import 'package:notes/src/data/models/note_model.dart';
+import 'package:notes/src/data/repositories_impl/notes_repository_impl.dart';
+import 'package:notes/src/domain/entities/note_entity.dart';
 
 class _ThrowingDataSource implements INotesLocalDataSource {
   @override
@@ -584,55 +511,35 @@ void main() {
 }
 ```
 
-Chạy cả hai bộ test:
+Chạy analyzer và cả bộ test:
 
 ```bash
-cd modules/notes/feature && flutter test && cd -
-cd modules/notes/data && flutter test && cd -
+flutter analyze modules/notes
+cd modules/notes && flutter test && cd -
 ```
 
-Kết quả mong đợi: `All tests passed!` hai lần — bốn test trong feature, hai test trong package data.
+Kỳ vọng `No issues found!` và `All tests passed!` (ba test trang, một test provider, hai test repository).
 
-## 9. Cho Home mở màn hình notes
+## 8. Cho Home mở màn hình ghi chú
 
-`feature_home` không được import `feature_notes` (RULE-04). Nó tới màn hình qua một navigator interface nằm trong **package API** của module notes, `notes_api` (RULE-22). Generator dựng package này, và vì `feature_notes` đã tồn tại nên nó cũng đấu nối feature vào đó:
-
-```bash
-dart tools/module_generator/generate.dart 6 notes --apps mobile
-```
-
-Lệnh kết thúc bằng `[V] Module "notes_api" created.`, thêm layer `api` vào dòng của module trong manifest (`- { id: notes, layers: [api, data, domain, feature] }`), chạy `composer sync`, và ghi ra ba thứ:
-
-- `notes_api`, một package trong thư mục `api/` của module, chỉ chứa hợp đồng: `NotesNavigator` với một phương thức, `toNotes(BuildContext context)`, trong `lib/src/navigators/notes_navigator.dart`.
-- Một dependency `notes_api` trong `modules/notes/feature/pubspec.yaml`.
-- `lib/src/routing/notes_navigator_impl.dart` trong `feature_notes`, phía feature của hợp đồng.
-
-Phần implement được sinh ra điều hướng bằng `go`, thay thế cả stack. Hãy đổi nó thành `push` để nút quay lại đưa bạn về Home:
+`home` không được chạm vào `notes` (RULE-04). Nó dùng navigator mà generator đã đặt sẵn trong API công khai của notes: `NotesNavigator` trong `lib/src/api/navigators/notes_navigator.dart`, do `lib/notes.dart` export, và `NotesNavigatorImpl` trong feature cài đặt (RULE-22). Bản cài đặt được sinh điều hướng bằng `go`, thay cả stack. Đổi nó thành `push` để mũi tên quay lại đưa về Home:
 
 ```dart
-// modules/notes/feature/lib/src/routing/notes_navigator_impl.dart
-import 'package:injectable/injectable.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:notes_api/notes_api.dart';
-
-import 'notes_route_module.dart';
-
-@LazySingleton(as: NotesNavigator)
-class NotesNavigatorImpl implements NotesNavigator {
+// modules/notes/lib/src/feature/routing/notes_navigator_impl.dart
   @override
-  void toNotes(BuildContext context) => const NotesRoute().push<void>(context);
-}
+  void toNotes(BuildContext context) =>
+      const NotesRoute().push<void>(context);
 ```
 
-**Gọi nó từ Home.** Trong `modules/home/feature/pubspec.yaml`, thêm dưới `dependencies:`:
+**Gọi nó từ Home.** Home phụ thuộc `notes` như một path dependency. Trong `modules/home/pubspec.yaml`, thêm dưới `dependencies:`:
 
 ```yaml
-# modules/home/feature/pubspec.yaml — under dependencies:
-  notes_api:
-    path: ../../notes/api
+# modules/home/pubspec.yaml — under dependencies:
+  notes:
+    path: ../notes
 ```
 
-Thêm key `openNotes` vào hai file ARB của Home, `modules/home/feature/assets/language/en.arb` và `vi.arb`:
+Thêm key `openNotes` vào hai file ARB của Home, `modules/home/assets/language/en.arb` và `vi.arb` (thêm dấu phẩy sau key trước đó, vì ARB là JSON nghiêm ngặt):
 
 ```json
 "openNotes": "Open notes"
@@ -642,114 +549,86 @@ Thêm key `openNotes` vào hai file ARB của Home, `modules/home/feature/assets
 "openNotes": "Mở ghi chú"
 ```
 
-Nhớ thêm dấu phẩy sau key đứng trước, vì ARB là JSON chặt. Rồi thêm hai import vào `modules/home/feature/lib/src/pages/home_page.dart`. Giữ danh sách theo thứ tự chữ cái: `core_common` đứng giữa `core_base_ui` và `core_di`, còn `notes_api` đứng sau `material_ui`.
+Rồi, trong `modules/home/lib/src/feature/pages/home_page.dart`, thêm `import 'package:notes/notes.dart';` sau import `material_ui`, và một nút ngay sau `TextButton` "Refresh profile":
 
 ```dart
-// modules/home/feature/lib/src/pages/home_page.dart — two new imports
-import 'package:core_common/core_common.dart';
-import 'package:notes_api/notes_api.dart';
-```
-
-Rồi thêm một nút ngay sau `TextButton` "Refresh profile" trong `Column`:
-
-```dart
-// modules/home/feature/lib/src/pages/home_page.dart — after the refresh button
 TextButton(
-  // getItOrNull: an app composed without the notes
-  // module registers no NotesNavigator — the tap then
-  // does nothing instead of crashing.
-  onPressed: () =>
-      getItOrNull<NotesNavigator>()?.toNotes(context),
+  // getItOrNull: an app composed without `notes` registers no NotesNavigator,
+  // and the tap then does nothing instead of crashing.
+  onPressed: () => getItOrNull<NotesNavigator>()?.toNotes(context),
   child: Text(context.l10nHome.openNotes),
 ),
 ```
 
-`getItOrNull` giữ cho Home chạy được trong một app không có module notes (RULE-12). `context` lấy thẳng từ widget (RULE-23).
-
-Sinh lại mọi thứ mà các chỉnh sửa vừa rồi chạm tới:
+`getItOrNull` giữ cho Home chạy được trong app không có module notes (RULE-12, `arch_check` R8). `context` lấy thẳng từ widget (RULE-23). `arch_check` R3 cho phép import vì nó gọi `package:notes/notes.dart` và nằm trong `src/feature`. Sinh lại những gì các chỉnh sửa đã đụng tới:
 
 ```bash
-cd modules/home/feature && flutter gen-l10n && cd -
+(cd modules/home && flutter gen-l10n)
 flutter pub get
 dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/notes/feature/lib
 ```
 
-## 10. Xem trên thiết bị (tuỳ chọn)
+## 9. Xem trên thiết bị (tùy chọn)
 
 ```bash
 cd apps/mobile && flutter run --flavor dev --dart-define-from-file=env.dev
 ```
 
-Trong app mẫu, Home nằm sau màn đăng nhập của module auth. File `env.dev` đã commit để trống `BASE_URL`, nên đăng nhập không thể thành công cho tới khi bạn trỏ nó vào một backend ([`01_setup.md` § 6](01_setup.md#những-gì-bạn-sẽ-thấy-ở-lần-chạy-đầu) cho biết bạn sẽ thấy gì và hai cách đi tiếp). Với tutorial này thì không sao: widget test ở bước 8 chứng minh page chạy đúng, và lần build APK bên dưới chứng minh app compile được cùng nó.
-
-Nếu có backend: bấm **Mở ghi chú** trên Home. Hai ghi chú hiện ra, và nút quay lại đưa bạn về Home.
+Trong app mẫu, Home nằm sau đăng nhập của module `auth`. `env.dev` được commit để `BASE_URL` trống, nên đăng nhập không thể thành công cho tới khi bạn trỏ nó tới một backend ([`01_setup.md`](01_setup.md) cho thấy bạn sẽ thấy gì và hai lối đi tiếp). Ở đây không sao: test widget ở bước 7 chứng minh trang, và bản build APK bên dưới chứng minh app compile được cùng nó. Có backend thì bấm **Open notes** trên Home: hai ghi chú hiện ra, và mũi tên quay lại đưa về Home.
 
 ---
 
 ## Kiểm tra
 
-Chạy các gate của CI áp dụng cho thay đổi này, theo đúng thứ tự của CI ([`../operations/01_cicd.md`](../operations/01_cicd.md)). Mỗi dòng ghi kèm thứ mà một lần chạy đạt sẽ in ra.
+Chạy các gate CI áp dụng cho thay đổi này, theo thứ tự của CI ([`../operations/01_cicd.md`](../operations/01_cicd.md)):
 
 ```bash
-dart tools/composer/composer.dart verify          # ✅ Generated artifacts are up to date.
-dart tools/arch_check/check.dart                  # ✅ All architecture rules hold across 35 packages.
-flutter analyze                                   # No issues found!
-cd modules/notes/feature && flutter test && cd -  # All tests passed!
-cd modules/notes/data && flutter test && cd -     # All tests passed!
-cd modules/home/feature && flutter test && cd -   # All tests passed!
+dart tools/arch_check/check.dart                          # All architecture rules hold
+flutter analyze                                           # No issues found!
+cd modules/notes && flutter test && cd -                  # All tests passed!
+cd modules/home && flutter test && cd -                   # All tests passed!
 cd apps/mobile && flutter test test/di_smoke_test.dart && cd -   # All tests passed!
-dart tools/dependency_sync.dart --check           # ✅ Success: All packages ... in perfect sync
-dart tools/unused_checker/check_unused_packages.dart   # ✅ Success! No unused packages found across all workspace modules.
+dart tools/dependency_sync.dart --check                   # in perfect sync with the catalog
+dart tools/unused_checker/check_unused_packages.dart      # No unused packages found
 ```
 
-Smoke test DI boot đồ thị DI thật của `apps/mobile` cho mọi platform đã khai trừ web (Android, iOS và Linux), nhân với mọi flavor. Đó là bằng chứng các đăng ký mới của bạn resolve được (RULE-63).
+DI smoke test boot graph DI thật của `apps/mobile` cho mọi platform đã khai báo trừ web, nhân với mọi flavor. Nó là thứ chứng minh các đăng ký mới của bạn resolve được (RULE-63).
 
-Kết thúc bằng một lần build thật, vì analyze sạch chưa phải là build được (RULE-77):
+Kết thúc bằng một bản build thật, vì analyze sạch không phải là build (RULE-77):
 
 ```bash
 cd apps/mobile && flutter build apk --flavor dev --debug --dart-define-from-file=env.dev && cd -
 ```
 
-Kết quả mong đợi: `✓ Built build/app/outputs/flutter-apk/app-dev-debug.apk`. Lần build đầu tiên mất vài phút.
+Kỳ vọng `Built build/app/outputs/flutter-apk/app-dev-debug.apk`. Lần build đầu mất vài phút.
 
 ## Dọn dẹp: gỡ module
 
-`notes` không phải module mẫu, nên `remove_sample` không biết tới nó. Gỡ một module của chính bạn gồm bốn thao tác.
+Home giờ phụ thuộc `notes`, nên công cụ gỡ từ chối lấy riêng `notes`. Hoàn tác các chỉnh sửa của Home trước, rồi gỡ module.
 
-1. **Bỏ lời gọi ở Home.** Hoàn tác các chỉnh sửa của bước 9 trong `modules/home/feature`: dependency `notes_api`, key `openNotes` trong hai file ARB, hai import và cái nút. Nếu bạn chưa commit chúng, một lệnh là đủ:
-
-   ```bash
-   git restore modules/home/feature
-   ```
-
-2. **Bỏ module khỏi mọi manifest đang ghép nó.** Xoá dòng `- { id: notes, … }` khỏi `apps/mobile/app_manifest.yaml`, rồi ghép lại:
+1. **Bỏ lời gọi của Home.** Hoàn tác các chỉnh sửa ở bước 8 dưới `modules/home`: dependency `notes`, key `openNotes` trong cả hai file ARB, import và nút. Nếu bạn chưa commit chúng, một lệnh là xong:
 
    ```bash
-   dart tools/composer/composer.dart sync
+   git restore modules/home
    ```
 
-   Lệnh này viết lại danh sách `workspace:` ở root, `apps/mobile/pubspec.yaml` và `injection.dart` mà không còn các package notes.
-
-3. **Xoá thư mục của module**, kể cả các file được sinh:
+2. **Gỡ module.** `remove_sample` dùng được cho mọi module, không chỉ các sample có sẵn. Nó xóa `modules/notes/`, dòng của nó trong danh sách `workspace:` ở gốc, cùng path dependency, import và dòng `ExternalModule` của nó trong mọi app. Chạy thử trước, rồi chạy thật:
 
    ```bash
-   rm -rf modules/notes
+   dart tools/sample_cleanup/remove_sample.dart notes
+   dart tools/sample_cleanup/remove_sample.dart notes --apply
    ```
 
-4. **Dựng lại những gì từng tham chiếu tới nó:**
+3. **Dựng lại những gì tham chiếu tới nó:**
 
    ```bash
    flutter pub get
-   cd modules/home/feature && flutter gen-l10n && cd -
+   (cd modules/home && flutter gen-l10n)
    dart run build_runner build --workspace
    flutter analyze
    ```
 
-`git status` lại trống trơn, và `flutter analyze` in ra `No issues found!`.
-
-> [!TIP]
-> Trên một bản clone dùng xong bỏ thì có lối tắt: `git restore . && git clean -fdx modules/notes`, rồi `dart tools/workspace_setup/configure.dart --stub-firebase` để dựng lại mọi file được sinh.
+`git status` lại trống, và `flutter analyze` in `No issues found!`.
 
 ---
 
@@ -757,27 +636,28 @@ Kết quả mong đợi: `✓ Built build/app/outputs/flutter-apk/app-dev-debug.
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |:--|:--|:--|
-| Generator thoát với mã 64: `feature_notes` đã tồn tại | Một lần thử trước để lại `modules/notes/` | Gỡ nó như ở phần *Dọn dẹp*, rồi làm lại từ đầu |
-| `Undefined name 'NoteEntity'` (hoặc `GetNotesUseCase`) ở một package khác | Barrel của domain chưa export các file mới | Chạy barrel generator cho `modules/notes/domain/lib` sau `build_runner` (bước 5) |
-| `The class 'NotesProvider' doesn't have an unnamed constructor with 0 arguments`, hoặc test không compile | `module.module.dart` hoặc các test được sinh vẫn dựng `NotesProvider()` | Chạy lại `build_runner` (cuối bước 7) và thay hai test (bước 8) |
-| `context.l10nNotes.emptyNotes` không tồn tại | Chưa chạy `gen-l10n` sau khi sửa ARB | `cd modules/notes/feature && flutter gen-l10n` |
-| `flutter pub get` lỗi ở `notes_api` | Layer `api` chưa có trong manifest, nên workspace chưa liệt kê package này | Chạy `dart tools/module_generator/generate.dart 6 notes --apps mobile` (bước 9), hoặc thêm `api` vào dòng notes rồi chạy `composer sync` |
-| `flutter analyze` báo `directives_ordering` trong `home_page.dart` | Các import mới sai thứ tự chữ cái | `core_common` đứng trước `core_di`; `notes_api` đứng sau `material_ui` |
-| `composer verify` fail sau khi bạn sửa `injection.dart` hay khối managed của một pubspec | Các vùng đó là code được sinh | Hoàn tác phần sửa tay và chạy `composer sync` (RULE-16) |
-| Smoke test DI fail với `… is not registered` | Thiếu một đăng ký, hoặc code sinh ra đã cũ | Chạy lại `build_runner`; kiểm tra class có mang annotation của nó ([`05_di.md`](../guides/05_di.md)) |
+| Generator thoát với lỗi: module đã tồn tại | Một lần thử trước để lại `modules/notes/` | Gỡ nó như ở phần *Dọn dẹp*, hoặc xóa thư mục và các dòng của nó trong ba file đã sửa, rồi bắt đầu lại |
+| `Undefined name 'NotesLocalizations'` trong một test | Test thiếu import file extension được sinh | `import 'package:notes/src/feature/extensions/l10n_notes_extension.dart';` |
+| `The class 'NotesProvider' doesn't have an unnamed constructor with 0 arguments`, hoặc các test được sinh không compile | Các test được sinh vẫn dựng `NotesProvider()` | Thay hai test (bước 7) |
+| `context.l10nNotes.emptyNotes` không tồn tại | `gen-l10n` chưa chạy sau khi sửa ARB | `cd modules/notes && flutter gen-l10n` |
+| `Undefined class '_$NoteEntity'` hoặc không thấy `note_model.g.dart` | `build_runner` chưa chạy sau khi bạn thêm entity và model | `dart run build_runner build --workspace` |
+| `arch_check` R2 fail ở một file domain | Domain import Flutter, Dio hoặc package workspace khác | Chỉ import `package:platform_core/domain.dart` và các file `src/domain` của chính bạn |
+| `arch_check` R3 fail trong `home_page.dart` | Import không phải `package:notes/notes.dart`, hoặc nằm ngoài `src/feature` | Chỉ import thư viện công khai, từ tầng feature |
+| `remove_sample` báo `home` phụ thuộc `notes` | Các chỉnh sửa Home ở bước 8 vẫn còn | Hoàn tác chúng trước (*Dọn dẹp*, bước 1) |
+| DI smoke test fail với `… is not registered` | Thiếu một đăng ký hoặc codegen đã cũ | Chạy lại `build_runner`; kiểm tra class có annotation ([`05_di.md`](../guides/05_di.md)) |
 
 ---
 
-## Bạn đã học được gì, và đi tiếp từ đâu
+## Bạn đã học được gì, và đi tiếp đâu
 
-Bạn đã dùng mọi mảnh ghép mà một module thật cần: generator và manifest, một domain Dart thuần, một tầng data không bao giờ ném lỗi, một provider nhận dependency qua constructor, một page định kích thước qua `context`, một package API cho điều hướng xuyên feature, và các gate.
+Bạn đã dùng mọi mảnh một module thật cần: generator, một domain Dart thuần, một tầng data không bao giờ ném lỗi, một provider được nạp bằng constructor injection, một trang định cỡ qua `context`, một API công khai cho điều hướng giữa các module, và các gate.
 
-| Muốn hiểu sâu hơn về… | Đọc |
+| Để đi sâu về… | Đọc |
 |:--|:--|
-| Feature package, route và đa ngôn ngữ của nó | [`../guides/01_new_feature.md`](../guides/01_new_feature.md) |
+| Màn hình, route và l10n của module | [`../guides/01_new_feature.md`](../guides/01_new_feature.md) |
 | Entity, use case, repository, data source thật | [`../guides/02_new_domain_data.md`](../guides/02_new_domain_data.md) |
-| Provider hay BLoC | [`../guides/03_state_management.md`](../guides/03_state_management.md) |
-| Route và điều hướng xuyên feature | [`../guides/04_routing.md`](../guides/04_routing.md) |
+| Provider so với BLoC | [`../guides/03_state_management.md`](../guides/03_state_management.md) |
+| Route và điều hướng giữa các module | [`../guides/04_routing.md`](../guides/04_routing.md) |
 | Một data source HTTP thật | [`../guides/08_networking.md`](../guides/08_networking.md) |
-| Vì sao các tầng được tách như vậy | [`../architecture/01_overview.md`](../architecture/01_overview.md) |
-| Mọi luật được nhắc tới ở trên | [`../reference/01_rules.md`](../reference/01_rules.md) |
+| Vì sao các tầng được chia thế này | [`../architecture/01_overview.md`](../architecture/01_overview.md) |
+| Mọi rule được trích ở trên | [`../reference/01_rules.md`](../reference/01_rules.md) |

@@ -92,59 +92,24 @@ void main() {
     expect(run, exitsWith(0));
   });
 
-  test('a reference into a removed sample bundle is INFO, exit 0', () async {
+  test('a reference into a removed sample module is INFO, exit 0', () async {
     final run = await check({
-      'tools/sample_manifest.yaml':
-          'packages:\n'
-          '  feature_gone: { kind: sample, path: modules/gone/feature }\n'
-          'bundles:\n'
-          '  gone:\n'
-          '    packages: [feature_gone]\n',
-      'README.md':
-          'The sample lives in `modules/gone/feature/lib/gone.dart`.\n',
+      'README.md': 'The sample lives in `modules/auth/lib/src/x.dart`.\n',
     });
     expect(run, exitsWith(0));
     expect(
       run.output,
       contains(
         'INFO: 1 reference(s) in 1 document(s) point to removed sample '
-        'bundle "gone"',
+        'bundle "auth"',
       ),
     );
-    expect(run.output, contains('outside the removed samples exists'));
   });
 
-  test('a bundle whose kept API package survives is still removed', () async {
+  test('a sample module still on disk is not treated as removed', () async {
     final run = await check({
-      'tools/sample_manifest.yaml':
-          'packages:\n'
-          '  feature_gone: { kind: sample, path: modules/gone/feature }\n'
-          '  domain_gone: { kind: sample, path: modules/gone/domain }\n'
-          '  gone_api: { kind: sample, path: modules/gone/api }\n'
-          'bundles:\n'
-          '  gone:\n'
-          '    packages: [feature_gone, domain_gone, gone_api]\n',
-      // Kept by remove_sample: another package still imports it.
-      'modules/gone/api/pubspec.yaml': 'name: gone_api\n',
-      'README.md':
-          'Implemented in `modules/gone/feature/lib/gone.dart`, declared in '
-          '`modules/gone/api/pubspec.yaml`; the slice was '
-          '`modules/gone/{feature,domain}`.\n',
-    });
-    expect(run, exitsWith(0));
-    expect(run.output, contains('removed sample bundle "gone"'));
-  });
-
-  test('a bundle still on disk is not treated as removed', () async {
-    final run = await check({
-      'tools/sample_manifest.yaml':
-          'packages:\n'
-          '  feature_kept: { kind: sample, path: modules/kept/feature }\n'
-          'bundles:\n'
-          '  kept:\n'
-          '    packages: [feature_kept]\n',
-      'modules/kept/feature/pubspec.yaml': 'name: feature_kept\n',
-      'README.md': 'See `modules/kept/feature/lib/missing.dart`.\n',
+      'modules/auth/pubspec.yaml': 'name: auth\n',
+      'README.md': 'See `modules/auth/lib/missing.dart`.\n',
     });
     expect(run, exitsWith(1));
     expect(run.output, isNot(contains('removed sample bundle')));
@@ -155,15 +120,6 @@ void main() {
     // `.gitkeep`, and the docs still describe the shape of a module.
     const stripped = {
       'modules/.gitkeep': '',
-      'tools/sample_manifest.yaml':
-          'packages:\n'
-          '  feature_gone: { kind: sample, path: modules/gone/feature }\n'
-          '  feature_old: { kind: sample, path: modules/old/feature }\n'
-          'bundles:\n'
-          '  gone:\n'
-          '    packages: [feature_gone]\n'
-          '  old:\n'
-          '    packages: [feature_old]\n',
     };
 
     test('a glob over the empty modules/ passes', () async {
@@ -220,15 +176,15 @@ void main() {
       expect(run.output, contains('[pattern] platform/common/*/x.dart'));
     });
 
-    test('a brace list across removed bundles is INFO while another module '
+    test('a brace list across removed sample modules is INFO while another module '
         'stays', () async {
       final run = await check({
         ...stripped,
         'modules/foo/feature/pubspec.yaml': 'name: feature_foo\n',
-        'README.md': 'Shipped: `modules/{gone,old}/feature`.\n',
+        'README.md': 'Shipped: `modules/{auth,home}/lib`.\n',
       });
       expect(run, exitsWith(0));
-      expect(run.output, contains('removed sample bundle "gone"'));
+      expect(run.output, contains('removed sample bundle "auth"'));
     });
   });
 

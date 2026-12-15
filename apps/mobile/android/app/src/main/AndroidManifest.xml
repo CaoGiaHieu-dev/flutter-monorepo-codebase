@@ -9,6 +9,11 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- FCM registers by installation ID (register / onRegistered); the
+             token API is deprecated since firebase_messaging 17.2. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
         <!-- Backup is off. Auto Backup would copy SharedPreferences, which is
              where flutter_secure_storage keeps its ciphertext, while the key
              that decrypts it lives in the Android Keystore and never leaves
@@ -70,7 +75,7 @@
         <!-- Firebase Cloud Messaging: the channel and small icon used for a
              notification message that arrives while the app is in the
              background (FCM displays it, not the app). The channel id must
-             equal NotificationConstants.CHANNEL_ID in core_notifications,
+             equal NotificationConstants.CHANNEL_ID in platform_notifications,
              and the icon is the flavor's monochrome drawable
              (src/<flavor>/res/drawable-*/ic_notification.png). -->
         <meta-data

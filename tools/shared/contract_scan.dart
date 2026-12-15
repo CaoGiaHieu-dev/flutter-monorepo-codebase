@@ -171,7 +171,7 @@ List<String> handWrittenDartUnderLib(String packageRoot) => [
 // ---------------------------------------------------------------------------
 
 /// A type declared at the top level of a file — `class`, `mixin` or the Dart 3
-/// class modifiers. Used to enumerate what `core_di` publishes.
+/// class modifiers. Used to enumerate what `platform_core` publishes.
 final RegExp typeDeclaration = RegExp(
   r'^\s*(?:abstract\s+|sealed\s+|final\s+|base\s+|interface\s+|mixin\s+)*'
   r'(?:class|mixin)\s+([A-Z]\w*)',
@@ -237,7 +237,7 @@ Set<String> typesDeclaredIn(String packageRoot) {
 }
 
 /// One package whose declarations belong to an [owner] — `auth` for
-/// `modules/auth/data` — or to nobody (`owner == null`, skipped).
+/// `modules/auth` — or to nobody (`owner == null`, skipped).
 class ScanUnit {
   const ScanUnit(this.owner, this.rootPath);
 
@@ -250,7 +250,7 @@ class ScanUnit {
 ///
 /// A contract implemented only inside `modules/` is a contract whose
 /// registration disappears with that module. That includes a data-layer
-/// implementer: `IAuthSessionGateway` lives in `data_auth`, and a throwing
+/// implementer: `IAuthSessionGateway` lives in `auth`, and a throwing
 /// lookup of it crashes a build without auth just as surely as one of a
 /// feature's contract. A contract implemented in the app shell
 /// (`IThemeStorage`) has no owner here, so it is not in the map.

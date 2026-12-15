@@ -1,8 +1,8 @@
 /// Route paths owned by `{{moduleName}}`.
 ///
 /// Lives in `utils/` because every package keeps its constants there.
-/// Other packages must not reference these directly — navigate through this
-/// module's Navigator interface in its API package (`modules/<id>/api`) instead.
+/// Other modules must not reference these: they navigate through this
+/// module's navigator, exported by its public `lib/<id>.dart`.
 class {{pascalNameInput}}Path {
   {{pascalNameInput}}Path._();
 

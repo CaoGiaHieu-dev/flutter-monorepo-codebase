@@ -178,7 +178,7 @@ class CodeReviewTool {
       ..addMultiOption('file', abbr: 'f', help: 'Review specific file(s)')
       ..addOption(
         'folder',
-        help: 'Review all Dart files in specific folder (e.g., modules/auth/domain)',
+        help: 'Review all Dart files in specific folder (e.g., modules/auth/lib/src/domain)',
       )
       ..addFlag(
         'changed',
@@ -266,7 +266,7 @@ class CodeReviewTool {
     );
     stdout.writeln('  # Review specific folder');
     stdout.writeln(
-      '  dart tools/code_review/code_review.dart --folder modules/auth/domain\n',
+      '  dart tools/code_review/code_review.dart --folder modules/auth/lib/src/domain\n',
     );
     stdout.writeln('  # Review changed files in Git');
     stdout.writeln('  dart tools/code_review/code_review.dart --changed\n');

@@ -3,7 +3,7 @@ name: Platforms (full matrix)
 # RULE-83 on the platforms a pull request does not boot: macOS and Windows
 # (boot test), iOS (simulator build, boot), Android (APK, emulator boot), and
 # the web in release and Wasm mode (compile only). The rows come from the
-# manifests (`composer describe --ci-matrix full`), never from this file, so a
+# app profiles (`composer matrix full`), never from this file, so a
 # new app or platform needs no edit here. pr_quality_check.yml's `platforms`
 # job boots the web and Linux on every PR.
 #
@@ -53,7 +53,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The matrix, from the manifests. On a pull request it runs only while the
+  # The matrix, from the app profiles. On a pull request it runs only while the
   # `ci:platforms` label is on (and, for a `labeled` event, only when that is
   # the label just added); every other job needs it.
   plan:
@@ -87,16 +87,16 @@ jobs:
         run: flutter pub get
 
       # One row per (app, declared android / ios / windows / macos):
-      # {"app","platform","os","flavor","boot"}. `boot` is `firebase` where the
-      # derived push is on: that leg boots only when the real Firebase files
+      # {"app","platform","os","flavor","boot"}. `boot` is `firebase` for a phone platform of
+      # an app with lib/firebase/: that leg boots only when the real Firebase files
       # can be restored (FIREBASE_CONFIG_ARCHIVE). `web_apps` is the apps that
       # declare web, for `web-release`.
-      - name: Rows (from the manifests, RULE-83)
+      - name: Rows (from the app profiles, RULE-83)
         id: matrix
         run: |
           set -euo pipefail
-          rows=$(dart tools/composer/composer.dart describe --ci-matrix full)
-          web=$(dart tools/composer/composer.dart describe --ci-matrix pr \
+          rows=$(dart tools/composer/composer.dart matrix full)
+          web=$(dart tools/composer/composer.dart matrix pr \
             | python3 -c 'import json,sys;print(" ".join(r["app"] for r in json.load(sys.stdin) if r["web"]))')
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
           echo "web_apps=$web" >> "$GITHUB_OUTPUT"
@@ -162,7 +162,7 @@ jobs:
           key: sqlite3-wasm-${{ runner.os }}-${{ hashFiles('pubspec_dependencies.yaml') }}
 
       # Exactly what an adopter runs on a fresh clone: codegen, the Firebase
-      # stubs, then `composer runners` (every gitignored scaffold runner).
+      # stubs, then `composer runners` (every gitignored runner).
       - name: Set up the workspace (codegen, stubs) and generate the runners
         run: dart tools/workspace_setup/configure.dart --stub-firebase
 

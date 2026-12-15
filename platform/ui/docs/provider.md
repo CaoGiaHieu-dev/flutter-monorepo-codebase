@@ -1,10 +1,10 @@
-🌍 *Choose Language:* [English](README.md) | [Tiếng Việt](README.vi.md)
+🌍 *Choose Language:* [English](provider.md) | [Tiếng Việt](provider.vi.md)
 
-# Provider State Management
+# Provider State Management (`platform_ui`, `lib/src/provider/`)
 
-A micro-core package providing a standardized skeleton for UI state management built on `provider` and the **MVVM (Model-View-ViewModel)** architecture.
+The `lib/src/provider/` part of `platform_ui`, providing a standardized skeleton for UI state management built on `provider` and the **MVVM (Model-View-ViewModel)** architecture.
 
-It removes the boilerplate of moving between Loading, Success and Error while calling a use case or running async logic, so UI code stays declarative. The package barrel re-exports `package:provider/provider.dart` (`ChangeNotifierProvider`, `Consumer`, `Selector`, `context.read`, …).
+It removes the boilerplate of moving between Loading, Success and Error while calling a use case or running async logic, so UI code stays declarative. The `platform_ui` barrel re-exports `package:provider/provider.dart` (`ChangeNotifierProvider`, `Consumer`, `Selector`, `context.read`, …).
 
 ---
 
@@ -15,7 +15,7 @@ It removes the boilerplate of moving between Loading, Success and Error while ca
 - **`BaseViewWidget<TProvider, TData>`**: Builds the UI from the `ViewStateModel` (shows loading for you, hands over non-null data, shows an error UI if you pass `onErrorBuilder`).
 - **`ProviderStateListener`** / **`MultiProviderStateListener`**: Widgets for side-effects (navigating, showing a toast) without hand-writing a StatefulWidget or a stream subscription.
 - **`LoadMoreMixin` / `LoadMoreListView`**: Page bookkeeping for load-more lists, and a separated list that appends a spinner slot while `isLoadingMore` is true.
-- **`DefaultLoadingWidget` / `DefaultEmptyWidget`**: Core's default widgets for the loading / empty states — core never borrows a widget from `core_ui_kit`.
+- **`DefaultLoadingWidget` / `DefaultEmptyWidget`**: Default widgets for the loading / empty states, so the base needs nothing from the UI kit.
 
 ---
 
@@ -24,7 +24,7 @@ It removes the boilerplate of moving between Loading, Success and Error while ca
 A ViewModel does not toggle loading or map results by hand. It delegates that to `executeOperation`, a protected method of `BaseProvider` (the sample is `AuthProvider`):
 
 ```dart
-// modules/auth/feature/lib/src/provider/auth_provider.dart (abridged)
+// modules/auth/lib/src/feature/provider/auth_provider.dart (abridged)
 Future<void> login(String email, String password) async {
   // One sign-in at a time: a second submit (the keyboard's Done pressed
   // twice) would race two outcomes.
@@ -59,7 +59,7 @@ static AuthErrorState mapAuthFailure(AppFailure<dynamic> failure) {
 
 `onSuccess` hands the user to the session stream, `onFailure` publishes the failure for the app shell, and `errorStateBuilder` maps the `AppFailure` to the feature's error state, which the page reads. The `if (isLoading) return;` guard keeps a second submit from racing the first.
 
-Behaviour worth knowing (`platform/state/provider/lib/src/management/operation_executor.dart`):
+Behaviour worth knowing (`platform/ui/lib/src/provider/management/operation_executor.dart`):
 
 - **Loading** → `showLoading` (default `true`) switches to `loading` only while the provider has no data yet — with data present the view keeps it instead of flashing a spinner over it.
 - **Success** → `ViewState.success()` with the data. When the result type `R` differs from the provider's state type `T`, pass `convert:` to `executeOperation`.
@@ -133,7 +133,7 @@ Use **`ProviderStateListener`** (or `MultiProviderStateListener` with a list of 
 - `listenWhen: (previous, current) => …` filters further; `onStateChanged` fires before the specific callbacks; `onLoading` and `onLoadingMore` also exist.
 
 ```dart
-// modules/auth/feature/lib/src/pages/login_page.dart (abridged)
+// modules/auth/lib/src/feature/pages/login_page.dart (abridged)
 @override
 Widget build(BuildContext context) {
   return ProviderStateListener<AuthProvider, UserEntity>(
@@ -172,11 +172,11 @@ Widget build(BuildContext context) {
 
 When a call fails, the Domain layer returns an `AppFailure`. The UI layer should not depend on its internals, though. A **Custom Error State** names exactly the errors a feature can hit, so they are handled type-safely.
 
-**`auth_error_state.dart` with Freezed** (the real file: `modules/auth/feature/lib/src/provider/auth_error_state.dart`):
+**`auth_error_state.dart` with Freezed** (the real file: `modules/auth/lib/src/feature/provider/auth_error_state.dart`):
 ```dart
-// modules/auth/feature/lib/src/provider/auth_error_state.dart
+// modules/auth/lib/src/feature/provider/auth_error_state.dart
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 
 part 'auth_error_state.freezed.dart';
 
@@ -200,7 +200,7 @@ abstract class AuthErrorState extends CustomErrorState with _$AuthErrorState {
 
 ## 🔗 5. Dependencies Between Providers
 
-When `NewsProvider` must reload whenever the user changes language, recreate it at the routing layer, keyed by the value it depends on. `LanguageProvider` belongs to `core_base_ui` and is mounted at the app root (`AppMaterialWrapper`), so any feature may read it:
+When `NewsProvider` must reload whenever the user changes language, recreate it at the routing layer, keyed by the value it depends on. `LanguageProvider` belongs to the design system (`platform_ui`) and is mounted at the app root (`AppMaterialWrapper`), so any feature may read it:
 
 ```dart
 // Illustrative: there is no NewsRoute or NewsProvider in this repository.
@@ -224,7 +224,7 @@ class NewsRoute extends GoRouteDataCustom with $NewsRoute {
 }
 ```
 
-> A route only depends on providers the feature is allowed to see: its own, or `core_*` ones. **Do not** read `AuthProvider` from another feature — importing `feature_auth` breaks module isolation. Sign-in state travels through `core_di`'s `ISessionStatusStream`.
+> A route only depends on providers the feature is allowed to see: its own, or `platform_ui` / `platform_core` ones. **Do not** read `AuthProvider` from another module — importing its internals breaks module isolation (RULE-04). Sign-in state travels through `platform_core`'s `ISessionStatusStream`.
 
 ---
 

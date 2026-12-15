@@ -91,3 +91,19 @@ tools/build
 # core_base_ui package (flutter_gen's FontFamily.plusJakartaSans).
 packages/core_base_ui/PlusJakartaSans
 modules/.gitkeep   # written by remove_sample when the last module goes, so the empty modules/ survives a commit; absent while a module exists
+
+# --- (4) Historical: layout before the 12-package restructure ---------------
+# `docs/history/restructure-log.md` records the layout it moved away from; section 7 lists
+# what replaced it. Nothing else may cite these (an entry here hides drift elsewhere too).
+modules/*/feature   # historical: docs/history/restructure-log.md
+modules/*/feature/<name>   # historical: docs/history/restructure-log.md
+modules/cache/{domain,data}   # historical: docs/history/restructure-log.md
+modules/auth/api   # historical: docs/history/restructure-log.md
+modules/home/api   # historical: docs/history/restructure-log.md
+platform/foundation/contracts   # historical: docs/history/restructure-log.md
+platform/foundation/common   # historical: docs/history/restructure-log.md
+platform/infra/notifications   # historical: docs/history/restructure-log.md
+platform/shell/adapters   # historical: docs/history/restructure-log.md
+platform/shell/app_shell   # historical: docs/history/restructure-log.md
+apps/mobile/app_manifest.yaml   # historical: docs/history/restructure-log.md
+tools/composer/bootstrap.dart   # historical: docs/history/restructure-log.md

@@ -1,27 +1,26 @@
-# Shared UI Kit (`core_ui_kit`)
+# Shared UI Kit (`platform_ui`, `lib/src/ui_kit/`)
 
 Reusable, feature-agnostic presentation widgets and the app's one overlay system. Import the package barrel only:
 
 ```dart
-import 'package:core_ui_kit/core_ui_kit.dart';
+import 'package:platform_ui/platform_ui.dart';
 ```
 
-Lives under `platform/` rather than `modules/*/feature/` on purpose: it is a shared library every feature may depend on, not a removable feature. It depends only on other platform packages and never on a feature.
+It lives in `platform/ui`, not in a module: a shared library every module may use, never a removable feature, and it never depends on a module (RULE-01).
 
 > **Do not** import a shared widget from an app package (`package:mobile_app/...`) — apps hold no widgets. Widgets live in this package only.
 
-`core_base_ui` holds theme tokens, assets, and global l10n — **not** widgets.
+The design system next to it (`lib/src/design_system/`) holds theme tokens, assets and global l10n — **not** widgets.
 
 ## Directory Structure
 
 ```
 lib/
-├── core_ui_kit.dart   # the public API (generated barrel)
-├── di/                # Micro-package DI module
-└── src/
+├── platform_ui.dart   # the package's one barrel (generated)
+└── src/ui_kit/
     ├── buttons/       # CustomButton.rectangle
     ├── dialogs/       # AppOverlay (dialogs, toast, loading), OverlayDialogWidget, RetryDialog
-    ├── feedback/      # LoadingWidget, EmptyWidget (LoadMoreListView lives in provider_state_management)
+    ├── feedback/      # LoadingWidget, EmptyWidget
     ├── inputs/        # CustomInputField
     ├── layout/        # TextScaleDown
     ├── media/         # CustomCacheNetworkImage
@@ -63,7 +62,7 @@ A system back while a dialog is visible dismisses a `barrierDismissible` dialog 
 
 ## Rules
 
-- Callers apply `core_responsive` (`context.w` / `context.h` / `context.sp` / `context.r`) **before** passing sizes into shared widgets; a widget scales only its own defaults (RULE-31).
+- Callers apply the responsive extensions of `lib/src/responsive/` (`context.w` / `context.h` / `context.sp` / `context.r`) **before** passing sizes into shared widgets; a widget scales only its own defaults (RULE-31).
 - Sizes, radii and spacing come from `AppSpacing` / `AppRadius`, or from `SharedUiConstants` for a widget's own geometry — never a bare number in a widget (RULE-33).
-- Take colours from `context.colors.*` (the `ThemeSystemExtension` palette) and text styles from `AppTextStyles`, both from `core_base_ui`. `context.colorScheme` carries the same palette in Material's slots.
-- The kit has no ARB (RULE-34): a widget that needs text takes it as a parameter or uses `core_base_ui`'s global l10n.
+- Take colours from `context.colors.*` (the `ThemeSystemExtension` palette) and text styles from `AppTextStyles`, both from the design system. `context.colorScheme` carries the same palette in Material's slots.
+- The kit has no ARB (RULE-34): a widget that needs text takes it as a parameter or uses the design system's global l10n.

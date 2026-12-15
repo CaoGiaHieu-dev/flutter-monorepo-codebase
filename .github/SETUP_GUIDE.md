@@ -5,12 +5,13 @@ only what you have to configure once in the repository settings.
 
 ## 1. The merge gate — nothing to configure
 
-`pr_quality_check.yml` needs no secrets. To make it actually block merges, add its four jobs as
+`pr_quality_check.yml` needs no secrets. To make it actually block merges, add its jobs as
 required status checks: **Settings → Branches → Branch protection rules → Require status checks
 to pass**, and select **PR Quality Check / Analyze, test and audit** (the gates),
 **PR Quality Check / Build the dev APK (debug)** (the only check that proves the app builds),
+**PR Quality Check / Boot <app> on web and Linux** (one per app that declares them),
 **PR Quality Check / Module generator smoke test** and
-**PR Quality Check / Generator smoke test (Provider, API, domain/data, core/custom, new app)** (the only checks that run
+**PR Quality Check / Generator smoke test (Provider, no route, no UI, new app)** (the only checks that run
 the module and app templates). Branch protection matches a check by its exact name, so copy it from the Checks tab of a run
 rather than retyping it: a name that no job reports blocks every merge, or is silently not required.
 
@@ -56,7 +57,7 @@ Security alerts are separate (**Settings → Code security**).
 ## 5. Check it works
 
 Open a pull request that touches any Dart file under `apps/`, `modules/` or `platform/`. The
-**Checks** tab should show all four *PR Quality Check* jobs and, if the key is set, *AI Code Review*.
+**Checks** tab should show the *PR Quality Check* jobs and, if the key is set, *AI Code Review*.
 
 ## Further reading
 

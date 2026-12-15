@@ -1,27 +1,26 @@
-# Shared UI Kit (`core_ui_kit`)
+# Shared UI Kit (`platform_ui`, `lib/src/ui_kit/`)
 
 Các widget hiển thị dùng chung, không phụ thuộc feature, và hệ thống overlay duy nhất của app. Chỉ import barrel của package:
 
 ```dart
-import 'package:core_ui_kit/core_ui_kit.dart';
+import 'package:platform_ui/platform_ui.dart';
 ```
 
-Nằm dưới `platform/` thay vì `modules/*/feature/` là có chủ đích: đây là thư viện dùng chung mà mọi feature đều có thể phụ thuộc, không phải một feature có thể gỡ bỏ. Nó chỉ phụ thuộc vào các package platform khác và không bao giờ phụ thuộc vào một feature.
+Nó nằm ở `platform/ui`, không nằm trong module: một thư viện dùng chung mà mọi module đều dùng được, không bao giờ là feature có thể gỡ bỏ, và không bao giờ phụ thuộc vào module (RULE-01).
 
 > **Không** import widget dùng chung từ package app (`package:mobile_app/...`) — app không chứa widget. Widget chỉ nằm trong package này.
 
-`core_base_ui` chứa design token, asset và l10n toàn cục — **không** chứa widget.
+Design system nằm cạnh nó (`lib/src/design_system/`) chứa design token, asset và l10n toàn cục — **không** chứa widget.
 
 ## Cấu trúc thư mục
 
 ```
 lib/
-├── core_ui_kit.dart   # the public API (generated barrel)
-├── di/                # Micro-package DI module
-└── src/
+├── platform_ui.dart   # the package's one barrel (generated)
+└── src/ui_kit/
     ├── buttons/       # CustomButton.rectangle
     ├── dialogs/       # AppOverlay (dialogs, toast, loading), OverlayDialogWidget, RetryDialog
-    ├── feedback/      # LoadingWidget, EmptyWidget (LoadMoreListView lives in provider_state_management)
+    ├── feedback/      # LoadingWidget, EmptyWidget
     ├── inputs/        # CustomInputField
     ├── layout/        # TextScaleDown
     ├── media/         # CustomCacheNetworkImage
@@ -63,7 +62,7 @@ Nút back hệ thống khi đang có dialog sẽ đóng dialog `barrierDismissib
 
 ## Quy tắc
 
-- Bên gọi áp dụng `core_responsive` (`context.w` / `context.h` / `context.sp` / `context.r`) **trước** khi truyền kích thước vào widget dùng chung; widget chỉ scale giá trị mặc định của chính nó (RULE-31).
+- Bên gọi áp dụng các extension responsive trong `lib/src/responsive/` (`context.w` / `context.h` / `context.sp` / `context.r`) **trước** khi truyền kích thước vào widget dùng chung; widget chỉ scale giá trị mặc định của chính nó (RULE-31).
 - Kích thước, bo góc và khoảng cách lấy từ `AppSpacing` / `AppRadius`, hoặc từ `SharedUiConstants` cho hình học riêng của widget — không bao giờ để số trần trong widget (RULE-33).
-- Lấy màu từ `context.colors.*` (bảng màu `ThemeSystemExtension`) và text style từ `AppTextStyles`, cả hai đều thuộc `core_base_ui`. `context.colorScheme` mang cùng bảng màu đó trong các slot của Material.
-- Kit không có ARB (RULE-34): widget cần chữ thì nhận chữ qua tham số hoặc dùng l10n toàn cục của `core_base_ui`.
+- Lấy màu từ `context.colors.*` (bảng màu `ThemeSystemExtension`) và text style từ `AppTextStyles`, cả hai đều thuộc design system. `context.colorScheme` mang cùng bảng màu đó trong các slot của Material.
+- Kit không có ARB (RULE-34): widget cần chữ thì nhận chữ qua tham số hoặc dùng l10n toàn cục của design system.

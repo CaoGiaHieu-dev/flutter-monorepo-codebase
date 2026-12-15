@@ -1,8 +1,8 @@
-🌍 *Choose Language:* [English](README.md) | [Tiếng Việt](README.vi.md)
+🌍 *Choose Language:* [English](responsive.md) | [Tiếng Việt](responsive.vi.md)
 
-# Core Responsive
+# Responsive (`platform_ui`)
 
-A micro-core package providing **UI scaling against a design size** — shrink-only by default, growth opt-in per window class — plus **window size classes** and **adaptive layout widgets** for tablets, foldables and split screen.
+The `lib/src/responsive/` part of `platform_ui`, providing **UI scaling against a design size** — shrink-only by default, growth opt-in per window class — plus **window size classes** and **adaptive layout widgets** for tablets, foldables and split screen.
 
 All scaling goes through `BuildContext`. That is not a style convention — it is what makes widgets **rebuild in exactly the right places** when the screen size changes (rotation, split-screen, a desktop window resize).
 
@@ -25,10 +25,10 @@ All scaling goes through `BuildContext`. That is not a style convention — it i
 
 ## 🚀 1. Setup
 
-Already wired in `platform/shell/app_shell/lib/src/main_scope.dart`. A feature **never** mounts its own `ResponsiveInit`. What it passes is the app's `DisplayProfile` (`AppProfile.display`, set in the app's `lib/app/app_profile.dart`): the artboard, the scale policy of each window class and split-screen mode. The template's own default is the `375x812` phone artboard, the `expanded` class drawn 1:1 (`ScaleBounds.fixed()`), every other class shrink-only:
+Already wired in `platform/shell/lib/src/shell/main_scope.dart`. A feature **never** mounts its own `ResponsiveInit`. What it passes is the app's `DisplayProfile` (`AppProfile.display`, set in the app's `lib/app/app_profile.dart`): the artboard, the scale policy of each window class and split-screen mode. The template's own default is the `375x812` phone artboard, the `expanded` class drawn 1:1 (`ScaleBounds.fixed()`), every other class shrink-only:
 
 ```dart
-// platform/shell/app_shell/lib/src/main_scope.dart — _ResponsiveWrapper.build (comments trimmed)
+// platform/shell/lib/src/shell/main_scope.dart — _ResponsiveWrapper.build (comments trimmed)
 return ResponsiveInit(
   designSize: Size(display.designSize.width, display.designSize.height),
   // Left at their defaults, `scaleBounds` and `textScaleBounds` are
@@ -144,7 +144,7 @@ AdaptiveContent(child: form)
 > [!WARNING]
 > `AdaptiveSplitView` honours a fold only when it spans the window along the fold (fold coordinates are window coordinates): as wide as the window for a vertical fold (`book`), as tall as the window for a horizontal one (`tabletop`). Beside a `NavigationRail` a vertical fold is ignored; under an app bar a horizontal one is — the `splitAt` rule decides instead.
 
-**Choose a layout by window class, never by `Platform.isIOS`, device model or an ad-hoc `shortestSide` check.** Reference: `modules/dashboard/feature/lib/src/pages/dashboard_page.dart` — a bottom bar on `compact`, a `NavigationRail` from `medium`, extended from `large`. Details: [`docs/en/guides/11_design_system.md`](../../../docs/en/guides/11_design_system.md) §7.
+**Choose a layout by window class, never by `Platform.isIOS`, device model or an ad-hoc `shortestSide` check.** Reference: `modules/dashboard/lib/src/feature/pages/dashboard_page.dart` — a bottom bar on `compact`, a `NavigationRail` from `medium`, extended from `large`. Details: [`docs/en/guides/11_design_system.md`](../../../docs/en/guides/11_design_system.md) §7.
 
 ---
 
@@ -181,4 +181,4 @@ The assert is deliberate. Silently falling back to unscaled values would ship a 
 
 `dart tools/arch_check/check.dart` — Gate 1 of `pr_quality_check.yml` — **blocks the merge** (exit 1), printing `file:line`, on two things (RULE-30): **R7**, any bare sizing extension (`16.w`, `(x).sp`, …) or an extension on `num` that would make one compile, in every hand-written file under `lib/` of every package; and **R20**, a raw number in a layout or paint constructor (`SizedBox(height: 16)`, `EdgeInsets.all(8)`, `fontSize: 14`) outside a package's `styles/` and `utils/`. R20 is lexical: a raw number reached through a variable or an unlisted widget is left to review.
 
-The package's tests live in `platform/ui/responsive/test/`.
+The package's tests live in `platform/ui/test/responsive/`.

@@ -1,12 +1,12 @@
-🌍 *Choose Language:* [English](README.md) | [Tiếng Việt](README.vi.md)
+🌍 *Choose Language:* [English](bloc.md) | [Tiếng Việt](bloc.vi.md)
 
-# Bloc State Management
+# Bloc State Management (`platform_ui`, `lib/src/bloc/`)
 
-Micro-core package cung cấp bộ khung quản lý trạng thái UI dựa trên thư viện `flutter_bloc` dành cho các nhóm phát triển yêu thích kiến trúc hướng sự kiện (Event-Driven) và MVI.
+Phần `lib/src/bloc/` của `platform_ui`, cung cấp bộ khung quản lý trạng thái UI dựa trên thư viện `flutter_bloc` dành cho các nhóm phát triển yêu thích kiến trúc hướng sự kiện (Event-Driven) và MVI.
 
 Package này tuân thủ nguyên tắc **Idiomatic BLoC** (tối giản, không ép buộc cấu trúc xử lý rườm rà), nhưng cung cấp sẵn một mô hình **UI State Đồng Nhất (Agnostic View State)** để dễ dàng tích hợp và chung sống hòa bình với các mô-đun dùng Provider trong cùng một hệ sinh thái Monorepo.
 
-Barrel `package:bloc_state_management/bloc_state_management.dart` re-export toàn bộ `flutter_bloc` (`Bloc`, `Emitter`, `BlocProvider`, `BlocBuilder`, `BlocListener`, …), nên feature không cần import `flutter_bloc` riêng.
+Barrel `package:platform_ui/platform_ui.dart` re-export toàn bộ `flutter_bloc` (`Bloc`, `Emitter`, `BlocProvider`, `BlocBuilder`, `BlocListener`, …), nên feature không cần import `flutter_bloc` riêng.
 
 ---
 
@@ -16,7 +16,7 @@ Barrel `package:bloc_state_management/bloc_state_management.dart` re-export toà
 - **`BaseBloc<Event, State>`**: Base class của Bloc — **lựa chọn mặc định** cho feature dùng BLoC (event-driven).
 - **`BaseCubit<State>`**: Chỉ dùng khi luồng thực sự không cần Event (toggle/local UI đơn giản). Không mặc định Cubit cho feature mới.
 - **`BlocResultMixin<T>` / `CubitResultMixin<T>`**: `emitResult` — bản tương ứng của `executeOperation` (nhánh Provider) cho màn hình `BlocViewState<T>`: emit `loading`, chạy use case, rồi chốt `Result<T>` (hoặc lỗi bị ném) thành một state cuối.
-- **Agnostic & Decoupled**: Hoàn toàn tách biệt khỏi logic của `provider_state_management`. Tên `BlocViewState` (không phải `ViewState`) là có chủ đích: `provider_state_management` export một `ViewState` khác nghĩa, và hai barrel đều public.
+- **Agnostic & Decoupled**: Hoàn toàn tách biệt khỏi phía Provider của `platform_ui`. Tên `BlocViewState` (không phải `ViewState`) là có chủ đích: phía Provider export một `ViewState` khác nghĩa, và cả hai đều public trong cùng một barrel.
 
 > [!IMPORTANT]
 > `BaseBloc` và `BaseCubit` vẫn là **điểm mở rộng rỗng** — chúng không thêm gì so với `Bloc` / `Cubit`. Phần xử lý `Result` nằm ở `BlocResultMixin<T>` / `CubitResultMixin<T>` và chỉ áp dụng cho state `BlocViewState<T>`; Bloc dùng state Freezed **riêng** vẫn tự emit loading, tự unwrap `Result<T>` và tự map `AppFailure` (§3). Hai nhánh đã gần nhau hơn nhưng **chưa** ngang bằng: hook `OperationGlobalConfig`, `errorStateBuilder` và `LoadMoreMixin` của nhánh Provider không có bản tương ứng ở BLoC.
@@ -36,10 +36,11 @@ Kết hợp Pattern Matching (`when` / `maybeWhen`) trên Freezed state để UI
 
 **Khai báo Bloc với `BlocViewState` (mẫu đơn giản):**
 ```dart
-import 'package:bloc_state_management/bloc_state_management.dart';
-import 'package:domain_auth/domain_auth.dart'; // LoginUseCase, LoginParams, UserEntity
+import '../../domain/entities/user_entity.dart';
+import '../../domain/usecases/login_usecase.dart'; // LoginUseCase, LoginParams
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:platform_ui/platform_ui.dart';
 
 part 'login_event.dart'; // LoginEvent, với biến thể private _LoginSubmitted(email, password)
 part 'login_bloc.freezed.dart';
@@ -117,7 +118,7 @@ Widget build(BuildContext context) {
     listener: (context, state) {
       state.maybeWhen(
         success: (user) {
-          // Navigator của module khác (từ `home_api` của nó): luôn `getItOrNull` (arch_check R8).
+          // Navigator của module khác (từ `package:home/home.dart`): luôn `getItOrNull` (arch_check R8).
           getItOrNull<HomeNavigator>()?.toHome(context);
         },
         error: (failure) {
@@ -137,7 +138,7 @@ Widget build(BuildContext context) {
 
 ## 🔒 3. Quản Lý Lỗi Nghiệp Vụ Chuyên Biệt (Custom Error State)
 
-Mặc định, biến số `error` trong `BlocViewState.error(error)` có kiểu là `AppFailure`. `AppFailure` là một `sealed class` (Freezed) trong `domain_core` (`platform/layers/domain/lib/src/failures/app_failure.dart`), nên feature **không thể** `extends` / `implements` nó để thêm lỗi riêng — một `AuthErrorState extends AppFailure` sẽ không compile. Nếu bạn muốn chi tiết hóa lỗi, hãy định nghĩa **Freezed state riêng** cho feature, mang một giá trị lỗi của chính feature, dùng `BaseBloc<Event, CustomState>`, rồi map các biến thể của `AppFailure` sang giá trị đó trong handler:
+Mặc định, biến số `error` trong `BlocViewState.error(error)` có kiểu là `AppFailure`. `AppFailure` là một `sealed class` (Freezed) trong `platform_core` (`platform/core/lib/src/domain/failures/app_failure.dart`), nên feature **không thể** `extends` / `implements` nó để thêm lỗi riêng — một `AuthErrorState extends AppFailure` sẽ không compile. Nếu bạn muốn chi tiết hóa lỗi, hãy định nghĩa **Freezed state riêng** cho feature, mang một giá trị lỗi của chính feature, dùng `BaseBloc<Event, CustomState>`, rồi map các biến thể của `AppFailure` sang giá trị đó trong handler:
 
 ```dart
 // login_state.dart
@@ -157,11 +158,12 @@ sealed class LoginState with _$LoginState {
 
 Sau đó trong Bloc:
 ```dart
-import 'package:bloc_state_management/bloc_state_management.dart';
-import 'package:domain_auth/domain_auth.dart'; // LoginUseCase, LoginParams, UserEntity
-import 'package:domain_core/domain_core.dart'; // Result, AppFailure và các biến thể
+import '../../domain/entities/user_entity.dart';
+import '../../domain/usecases/login_usecase.dart'; // LoginUseCase, LoginParams
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:platform_core/platform_core.dart'; // Result, AppFailure và các biến thể
+import 'package:platform_ui/platform_ui.dart';
 
 part 'login_event.dart';
 part 'login_state.dart';
@@ -225,9 +227,9 @@ BlocBuilder<LoginBloc, LoginState>(
 Monorepo này là một hệ thống **đa State Management**.
 Nếu Feature của bạn dùng **BLoC**, nhưng bạn cần lắng nghe sự thay đổi từ Feature khác dùng **Provider** (hoặc ngược lại).
 **TUYỆT ĐỐI KHÔNG** import trực tiếp Bloc hoặc Provider vào code của nhau.
-**HÃY SỬ DỤNG Neutral Streams**: một interface trung lập trong `core_di` (ví dụ `ISessionStatusStream`, phơi ra `Stream<SessionPrincipal?>` và `currentUser`), feature sở hữu đăng ký implementation lên GetIt, và `BaseBloc` của bạn chỉ việc lắng nghe Stream đó thay vì lắng nghe Provider.
+**HÃY SỬ DỤNG Neutral Streams**: một interface trung lập trong `platform_core` (ví dụ `ISessionStatusStream`, phơi ra `Stream<SessionPrincipal?>` và `currentUser`), feature sở hữu đăng ký implementation lên GetIt, và `BaseBloc` của bạn chỉ việc lắng nghe Stream đó thay vì lắng nghe Provider.
 
-Mẫu thật: `HomeProfileBloc` (`modules/home/feature/lib/src/bloc/home_profile_bloc.dart`) nhận `ISessionStatusStream?` qua `@factoryParam` — route truyền `getItOrNull<ISessionStatusStream>()`, nên Home vẫn chạy khi app không ghép `feature_auth` — rồi hủy subscription trong `close()`.
+Mẫu thật: `HomeProfileBloc` (`modules/home/lib/src/feature/bloc/home_profile_bloc.dart`) nhận `ISessionStatusStream?` qua `@factoryParam` — route truyền `getItOrNull<ISessionStatusStream>()`, nên Home vẫn chạy khi app không ghép `auth` — rồi hủy subscription trong `close()`.
 
 *(Xem chi tiết kiến trúc này tại [`docs/vi/guides/10_cross_feature.md`](../../../docs/vi/guides/10_cross_feature.md) — Mô hình 3: Agnostic Stream.)*
 
@@ -242,7 +244,7 @@ Giống như Provider, các Bloc gắn liền với màn hình phải được g
 1. **Route-level Auto Dispose**: Khai báo Bloc bằng `@injectable`, tuyệt đối không được dùng `@singleton` hoặc `@lazySingleton`.
 2. **Khởi tạo ở Router**: Bọc `BlocProvider` trong hàm `build` của lớp Route (`go_router`) ở file `<feature>_route_module.dart`. Page **không** được tự bọc thêm một `BlocProvider` nữa.
 
-Ví dụ thật, `modules/home/feature/lib/src/routing/home_route_module.dart`:
+Ví dụ thật, `modules/home/lib/src/feature/routing/home_route_module.dart`:
 
 ```dart
 @TypedGoRoute<HomeRoute>(path: HomePath.HOME)
@@ -252,7 +254,7 @@ class HomeRoute extends GoRouteDataCustom with $HomeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) {
     return BlocProvider(
-      // Auth là tùy chọn: app ghép không có `feature_auth` sẽ không đăng ký
+      // Auth là tùy chọn: app ghép không có `auth` sẽ không đăng ký
       // ISessionStatusStream, và Home hiện trạng thái chưa đăng nhập.
       create: (_) => getIt<HomeProfileBloc>(
         param1: getItOrNull<ISessionStatusStream>(),

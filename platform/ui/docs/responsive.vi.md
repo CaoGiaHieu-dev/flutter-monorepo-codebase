@@ -1,8 +1,8 @@
-🌍 *Choose Language:* [English](README.md) | [Tiếng Việt](README.vi.md)
+🌍 *Choose Language:* [English](responsive.md) | [Tiếng Việt](responsive.vi.md)
 
-# Core Responsive
+# Responsive (`platform_ui`)
 
-Micro-core package cung cấp cơ chế **scale kích thước UI theo design size** — mặc định chỉ thu nhỏ, phóng to là opt-in theo từng lớp cửa sổ — cùng **lớp kích thước cửa sổ** và các **widget layout thích ứng** cho tablet, máy gập và chia đôi màn hình.
+Phần `lib/src/responsive/` của `platform_ui`, cung cấp cơ chế **scale kích thước UI theo design size** — mặc định chỉ thu nhỏ, phóng to là opt-in theo từng lớp cửa sổ — cùng **lớp kích thước cửa sổ** và các **widget layout thích ứng** cho tablet, máy gập và chia đôi màn hình.
 
 Toàn bộ việc scale đi qua `BuildContext`. Đây không phải quy ước về style — nó là điều kiện để widget **rebuild đúng chỗ** khi kích thước màn hình đổi (xoay máy, split-screen, resize cửa sổ desktop).
 
@@ -25,10 +25,10 @@ Toàn bộ việc scale đi qua `BuildContext`. Đây không phải quy ước v
 
 ## 🚀 1. Khởi tạo
 
-Đã được wire sẵn ở `platform/shell/app_shell/lib/src/main_scope.dart`. Feature **không bao giờ** tự mount `ResponsiveInit` của riêng mình. Thứ nó truyền vào là `DisplayProfile` của app (`AppProfile.display`, đặt trong `lib/app/app_profile.dart` của app): artboard, chính sách scale của từng window class và chế độ split-screen. Mặc định của template là artboard điện thoại `375x812`, class `expanded` vẽ 1:1 (`ScaleBounds.fixed()`), mọi class khác chỉ co lại:
+Đã được wire sẵn ở `platform/shell/lib/src/shell/main_scope.dart`. Feature **không bao giờ** tự mount `ResponsiveInit` của riêng mình. Thứ nó truyền vào là `DisplayProfile` của app (`AppProfile.display`, đặt trong `lib/app/app_profile.dart` của app): artboard, chính sách scale của từng window class và chế độ split-screen. Mặc định của template là artboard điện thoại `375x812`, class `expanded` vẽ 1:1 (`ScaleBounds.fixed()`), mọi class khác chỉ co lại:
 
 ```dart
-// platform/shell/app_shell/lib/src/main_scope.dart — _ResponsiveWrapper.build (comments trimmed)
+// platform/shell/lib/src/shell/main_scope.dart — _ResponsiveWrapper.build (comments trimmed)
 return ResponsiveInit(
   designSize: Size(display.designSize.width, display.designSize.height),
   // Left at their defaults, `scaleBounds` and `textScaleBounds` are
@@ -144,7 +144,7 @@ AdaptiveContent(child: form)
 > [!WARNING]
 > `AdaptiveSplitView` chỉ tôn trọng nếp gập khi nó trải hết cửa sổ theo phương của nếp gập (toạ độ nếp gập tính theo cửa sổ): rộng bằng cửa sổ với nếp gập dọc (`book`), cao bằng cửa sổ với nếp gập ngang (`tabletop`). Đặt cạnh `NavigationRail` thì nếp gập dọc bị bỏ qua; dưới app bar thì nếp gập ngang bị bỏ qua — khi đó quy tắc `splitAt` quyết định.
 
-**Chọn layout theo lớp cửa sổ, không bao giờ theo `Platform.isIOS`, đời máy hay phép kiểm `shortestSide` tự chế.** Mẫu tham chiếu: `modules/dashboard/feature/lib/src/pages/dashboard_page.dart` — bottom bar ở `compact`, `NavigationRail` từ `medium`, dạng mở rộng từ `large`. Chi tiết: [`docs/vi/guides/11_design_system.md`](../../../docs/vi/guides/11_design_system.md) §7.
+**Chọn layout theo lớp cửa sổ, không bao giờ theo `Platform.isIOS`, đời máy hay phép kiểm `shortestSide` tự chế.** Mẫu tham chiếu: `modules/dashboard/lib/src/feature/pages/dashboard_page.dart` — bottom bar ở `compact`, `NavigationRail` từ `medium`, dạng mở rộng từ `large`. Chi tiết: [`docs/vi/guides/11_design_system.md`](../../../docs/vi/guides/11_design_system.md) §7.
 
 ---
 
@@ -181,4 +181,4 @@ Việc assert là chủ đích. Âm thầm fallback về giá trị chưa scale 
 
 `dart tools/arch_check/check.dart` — Gate 1 của `pr_quality_check.yml` — **chặn merge** (exit 1), in ra `file:line`, với hai thứ (RULE-30): **R7**, bất kỳ bare sizing extension nào (`16.w`, `(x).sp`, …) hoặc một extension trên `num` khiến chúng compile được, trong mọi file viết tay dưới `lib/` của mọi package; và **R20**, một số thô trong constructor layout hoặc paint (`SizedBox(height: 16)`, `EdgeInsets.all(8)`, `fontSize: 14`) nằm ngoài `styles/` và `utils/` của package. R20 chỉ đọc theo từ vựng: số thô đi qua biến hoặc widget không nằm trong danh sách thì để review.
 
-Test của package nằm ở `platform/ui/responsive/test/`.
+Test của package nằm ở `platform/ui/test/responsive/`.

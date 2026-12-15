@@ -1,10 +1,10 @@
-🌍 *Choose Language:* [English](README.md) | [Tiếng Việt](README.vi.md)
+🌍 *Choose Language:* [English](provider.md) | [Tiếng Việt](provider.vi.md)
 
-# Provider State Management
+# Provider State Management (`platform_ui`, `lib/src/provider/`)
 
-Micro-core package cung cấp bộ khung chuẩn hóa cho việc quản lý trạng thái UI dựa trên thư viện `provider` và kiến trúc **MVVM (Model-View-ViewModel)**.
+Phần `lib/src/provider/` của `platform_ui`, cung cấp bộ khung chuẩn hóa cho việc quản lý trạng thái UI dựa trên thư viện `provider` và kiến trúc **MVVM (Model-View-ViewModel)**.
 
-Package này loại bỏ các đoạn code lặp lại (boilerplate) trong việc chuyển trạng thái Loading, Success, Error khi gọi UseCase hay thực thi logic bất đồng bộ, giúp cho việc viết UI trở nên Declarative. Barrel của package re-export `package:provider/provider.dart` (`ChangeNotifierProvider`, `Consumer`, `Selector`, `context.read`, …).
+Package này loại bỏ các đoạn code lặp lại (boilerplate) trong việc chuyển trạng thái Loading, Success, Error khi gọi UseCase hay thực thi logic bất đồng bộ, giúp cho việc viết UI trở nên Declarative. Barrel của `platform_ui` re-export `package:provider/provider.dart` (`ChangeNotifierProvider`, `Consumer`, `Selector`, `context.read`, …).
 
 ---
 
@@ -15,7 +15,7 @@ Package này loại bỏ các đoạn code lặp lại (boilerplate) trong việ
 - **`BaseViewWidget<TProvider, TData>`**: Widget tự động build giao diện dựa trên trạng thái `ViewStateModel` (tự hiển thị loading, nhả data đã khác `null`, hiện giao diện lỗi nếu bạn truyền `onErrorBuilder`).
 - **`ProviderStateListener`** / **`MultiProviderStateListener`**: Widget chuyên biệt để hứng các side-effects (như chuyển trang, bật toast thông báo) mà không cần viết StatefulWidget hay Stream thủ công.
 - **`LoadMoreMixin` / `LoadMoreListView`**: Quản lý số trang cho danh sách tải thêm, và một list có separator tự thêm ô spinner khi `isLoadingMore` là true.
-- **`DefaultLoadingWidget` / `DefaultEmptyWidget`**: Widget mặc định của core cho trạng thái loading / rỗng — core không mượn widget từ `core_ui_kit`.
+- **`DefaultLoadingWidget` / `DefaultEmptyWidget`**: Widget mặc định cho trạng thái loading / rỗng, để lớp nền không cần gì từ UI kit.
 
 ---
 
@@ -24,7 +24,7 @@ Package này loại bỏ các đoạn code lặp lại (boilerplate) trong việ
 ViewModel không tự viết các câu lệnh đóng mở loading hay map kết quả. Thay vào đó, ViewModel ủy quyền cho hàm `executeOperation`, một phương thức protected của `BaseProvider` (mẫu là `AuthProvider`):
 
 ```dart
-// modules/auth/feature/lib/src/provider/auth_provider.dart (abridged)
+// modules/auth/lib/src/feature/provider/auth_provider.dart (abridged)
 Future<void> login(String email, String password) async {
   // One sign-in at a time: a second submit (the keyboard's Done pressed
   // twice) would race two outcomes.
@@ -59,7 +59,7 @@ static AuthErrorState mapAuthFailure(AppFailure<dynamic> failure) {
 
 `onSuccess` đưa user cho session stream, `onFailure` phát failure cho app shell, còn `errorStateBuilder` map `AppFailure` sang error state của feature mà trang đọc. Câu chặn `if (isLoading) return;` giữ cho lần submit thứ hai không chạy đua với lần đầu.
 
-Hành vi cần biết (`platform/state/provider/lib/src/management/operation_executor.dart`):
+Hành vi cần biết (`platform/ui/lib/src/provider/management/operation_executor.dart`):
 
 - **Loading** → `showLoading` (mặc định `true`) chỉ chuyển sang `loading` khi provider CHƯA có data — đã có data thì UI giữ nguyên, không nháy spinner đè lên.
 - **Success** → `ViewState.success()` kèm data. Nếu kiểu kết quả `R` khác kiểu state `T` của provider, truyền `convert:` cho `executeOperation`.
@@ -133,7 +133,7 @@ Hãy dùng **`ProviderStateListener`** (hoặc `MultiProviderStateListener` vớ
 - `listenWhen: (previous, current) => …` lọc thêm; `onStateChanged` chạy trước các callback riêng; ngoài ra có `onLoading`, `onLoadingMore`.
 
 ```dart
-// modules/auth/feature/lib/src/pages/login_page.dart (abridged)
+// modules/auth/lib/src/feature/pages/login_page.dart (abridged)
 @override
 Widget build(BuildContext context) {
   return ProviderStateListener<AuthProvider, UserEntity>(
@@ -172,11 +172,11 @@ Widget build(BuildContext context) {
 
 Mặc định khi gọi API thất bại, tầng Domain trả về một `AppFailure`. Tuy nhiên, tầng UI không nên phụ thuộc cấu trúc bên trong của nó. Việc tạo **Custom Error State** giúp ta định nghĩa chính xác các trường hợp lỗi có thể xảy ra ở Feature đó để xử lý type-safe.
 
-**File `auth_error_state.dart` bằng Freezed** (bản thật: `modules/auth/feature/lib/src/provider/auth_error_state.dart`):
+**File `auth_error_state.dart` bằng Freezed** (bản thật: `modules/auth/lib/src/feature/provider/auth_error_state.dart`):
 ```dart
-// modules/auth/feature/lib/src/provider/auth_error_state.dart
+// modules/auth/lib/src/feature/provider/auth_error_state.dart
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 
 part 'auth_error_state.freezed.dart';
 
@@ -200,7 +200,7 @@ abstract class AuthErrorState extends CustomErrorState with _$AuthErrorState {
 
 ## 🔗 5. Liên Kết Phụ Thuộc Giữa Các Provider
 
-Khi `NewsProvider` cần tải lại dữ liệu mỗi khi người dùng đổi ngôn ngữ, hãy tạo lại nó ở tầng Routing, gắn key theo giá trị nó phụ thuộc. `LanguageProvider` thuộc `core_base_ui` và được mount sẵn ở gốc app (`AppMaterialWrapper`), nên feature nào cũng được phép đọc nó:
+Khi `NewsProvider` cần tải lại dữ liệu mỗi khi người dùng đổi ngôn ngữ, hãy tạo lại nó ở tầng Routing, gắn key theo giá trị nó phụ thuộc. `LanguageProvider` thuộc design system (`platform_ui`) và được mount sẵn ở gốc app (`AppMaterialWrapper`), nên feature nào cũng được phép đọc nó:
 
 ```dart
 // Minh họa: repo này không có NewsRoute hay NewsProvider.
@@ -224,7 +224,7 @@ class NewsRoute extends GoRouteDataCustom with $NewsRoute {
 }
 ```
 
-> Route chỉ phụ thuộc vào các provider mà feature được phép thấy: của chính nó, hoặc của `core_*`. **Không** đọc `AuthProvider` từ feature khác — import `feature_auth` phá vỡ tính tách rời của module. Trạng thái đăng nhập đi qua `ISessionStatusStream` của `core_di`.
+> Route chỉ phụ thuộc vào các provider mà feature được phép thấy: của chính nó, hoặc của `platform_ui` / `platform_core`. **Không** đọc `AuthProvider` từ module khác — import phần bên trong của nó phá vỡ tính tách rời của module (RULE-04). Trạng thái đăng nhập đi qua `ISessionStatusStream` của `platform_core`.
 
 ---
 

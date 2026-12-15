@@ -177,9 +177,9 @@ class StorageValue<T> extends ChangeNotifier {
   /// instead of throwing — a late `readFromStorage` or `save` completing
   /// after its owner went away must not crash.
   ///
-  /// The same guard as `core_common`'s `DisposeGuard` mixin, spelled out
-  /// here so `core_storage` (infra) needs only `platform_kernel` from the
-  /// foundation group, not the Flutter-bound `core_common` and everything
+  /// The same guard as `platform_core`'s `DisposeGuard` mixin, spelled out
+  /// here so `platform_infra` (infra) needs only `platform_core` from the
+  /// foundation group, not the Flutter-bound `platform_core` and everything
   /// it pulls in (go_router, package_info_plus, http_security_pinning, …).
   bool get isDisposed => _isDisposed;
 

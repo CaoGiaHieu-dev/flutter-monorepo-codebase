@@ -150,7 +150,7 @@ class _ResponsiveWrapper extends StatelessWidget {
   }
 }
 
-/// The `core_responsive` profile of one window class's [ScalePolicy].
+/// The `platform_ui` profile of one window class's [ScalePolicy].
 ResponsiveProfile _profileOf(ScalePolicy policy) => switch (policy) {
   FixedScale() => const ResponsiveProfile(
     scaleBounds: ScaleBounds.fixed(),

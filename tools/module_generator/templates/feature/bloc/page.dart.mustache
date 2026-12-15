@@ -19,11 +19,11 @@ class {{pascalNameInput}}Page extends StatelessWidget {
       body: BlocBuilder<{{pascalNameInput}}Bloc, BlocViewState<{{pascalNameInput}}StateData>>(
         builder: (context, state) {
           return state.when(
-            // Shared widgets come from core_ui_kit, never from another
+            // Shared widgets come from platform_ui, never from another
             // feature.
             initial: () => const Center(child: LoadingWidget()),
             loading: () => const Center(child: LoadingWidget()),
-            // AdaptiveContent (core_responsive) caps the column at a readable
+            // AdaptiveContent (platform_ui) caps the column at a readable
             // width on a tablet or desktop window and changes nothing on a
             // phone. Sizes and type come from the design system, already
             // scaled through context — never a raw number, and never

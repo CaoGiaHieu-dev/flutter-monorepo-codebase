@@ -6,7 +6,7 @@
 /// `getItOrNull<IAnalytics>()` and do nothing when it is `null`, so an app
 /// without analytics composes no extra package and no call site changes.
 ///
-/// `core_common`'s `RouteAwareWidget` — the wrapper every
+/// `platform_core`'s `RouteAwareWidget` — the wrapper every
 /// `GoRouteDataCustom` page gets — already reports each screen through
 /// [setCurrentScreen] when a route is pushed and when it becomes visible
 /// again after the route above it pops.

@@ -254,7 +254,7 @@ Future<void> _boot({
   final usesDartSplash = platformFacts.splash == SplashMode.dart;
 
   await MainScope(
-    // Resolved through `core_di` rather than importing the splash feature:
+    // Resolved through `platform_core` rather than importing the splash feature:
     // with no implementation registered this stays null and `MainScope`
     // holds the first frame instead (the native path).
     splashScreen: usesDartSplash

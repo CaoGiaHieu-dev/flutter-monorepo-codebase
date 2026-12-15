@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// `GoRouter.refreshListenable` needs *something that notifies*; it does not
 /// care what. Wiring `AuthProvider` straight into it forced `app_router.dart`
-/// to import `feature_auth` purely for the type, so removing the auth module
+/// to import `auth` purely for the type, so removing the auth module
 /// broke routing at compile time even though the value was already looked up
 /// with `getItOrNull`.
 ///

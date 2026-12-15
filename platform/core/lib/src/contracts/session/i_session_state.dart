@@ -9,7 +9,7 @@ import 'session_principal.dart';
 /// The shell must decide where a cold start lands (entry location → sign-in
 /// location → post-sign-in location) and must follow the user out of the app
 /// on sign-out. Doing that against `AuthProvider` directly meant importing
-/// `feature_auth` for the *type* — something `getItOrNull` cannot soften,
+/// `auth` for the *type* — something `getItOrNull` cannot soften,
 /// because an unresolved import fails at compile time, not at lookup time.
 /// This contract is the seam; *where* each case lands is the business of
 /// [ISignInLocation] / [IPostSignInLocation].

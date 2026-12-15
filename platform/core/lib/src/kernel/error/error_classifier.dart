@@ -4,7 +4,7 @@ import 'failures.dart';
 ///
 /// The kernel is the dependency of every package, so it names no transport,
 /// plugin or SDK exception type itself — its dependency list would become
-/// everyone's. A package that owns such a type (`core_network` owns Dio's
+/// everyone's. A package that owns such a type (`platform_infra` owns Dio's
 /// `DioException`) implements this and hands it to
 /// `ErrorHandler.registerClassifier`; `ErrorHandler.handleError` then asks
 /// every registered classifier, in registration order, before its own

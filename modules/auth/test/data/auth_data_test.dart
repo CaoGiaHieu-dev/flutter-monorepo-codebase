@@ -29,7 +29,7 @@ void main() {
   const params = LoginParams(email: 'ada@example.com', password: 'secret');
   const ada = UserModel(id: 'u1', email: 'ada@example.com', name: 'Ada');
 
-  // In the app core_network's DI module registers it; built by hand, the
+  // In the app platform_infra's DI module registers it; built by hand, the
   // DioExceptions below would otherwise stay unclassified.
   setUpAll(DioFailureClassifier.ensureRegistered);
 

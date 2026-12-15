@@ -1,4 +1,4 @@
-/// Constants owned by `core_responsive`.
+/// Constants owned by `platform_ui`.
 class ResponsiveConstants {
   ResponsiveConstants._();
 

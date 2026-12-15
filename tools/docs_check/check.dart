@@ -17,7 +17,7 @@ import 'translations.dart';
 ///
 /// Two classes of reference are verified:
 ///
-///   1. **Backticked repo paths** — `` `platform/foundation/kernel/lib` `` —
+///   1. **Backticked repo paths** — `` `platform/core/lib` `` —
 ///      any backtick span that starts with a real top-level directory of this
 ///      repo. A span that does not (`utils/`, `routing/`, `ViewState`) is a
 ///      convention or a symbol, not a path, and is ignored.
@@ -715,7 +715,7 @@ bool _isExternal(String target) =>
 /// span is plainly not a path at all.
 String? _normalisePath(String raw) {
   var ref = raw;
-  // `platform/ui/ui_kit/` and `platform/ui/ui_kit` are the same thing.
+  // `platform/ui/lib/` and `platform/ui/lib` are the same thing.
   while (ref.endsWith('/')) {
     ref = ref.substring(0, ref.length - 1);
   }

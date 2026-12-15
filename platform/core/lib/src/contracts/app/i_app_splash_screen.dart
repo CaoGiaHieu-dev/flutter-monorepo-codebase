@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// The app shell needs *a widget* during startup but must not know which
 /// package draws it. Without this contract `main.dart` has to import
-/// `feature_splash` for the `SplashPage` type, and deleting that package
+/// `splash` for the `SplashPage` type, and deleting that package
 /// breaks the entry point at compile time.
 ///
 /// ## Optional by design

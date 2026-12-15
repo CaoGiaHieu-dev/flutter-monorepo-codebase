@@ -27,7 +27,7 @@ dependencies:
     path: ../../modules/settings
 
   # External packages this app itself uses. Everything else belongs to
-  # `platform_app_shell` and the composed modules.
+  # `platform_shell` and the composed modules.
   injectable: ^3.0.0           # lib/di/injection.dart
 
 dev_dependencies:

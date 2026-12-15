@@ -97,7 +97,7 @@ void _register<T extends Object>(GetIt locator, T instance) {
 /// built, after `runShellApp` (or a smoke test) has registered the app's real
 /// profile: what is registered stays, so an app's section always wins, and
 /// only a graph booted *without* a profile gets the defaults — which keeps an
-/// infra or ui package that needs one section (`core_network` takes
+/// infra or ui package that needs one section (`platform_infra` takes
 /// [NetworkProfile] and [LocaleProfile]) bootable on its own instead of
 /// failing with a bare `"NetworkProfile is not registered"`.
 ///

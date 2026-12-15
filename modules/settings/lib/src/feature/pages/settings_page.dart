@@ -36,8 +36,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final themeMode = context.select<ThemeProvider, ThemeMode>(
       (theme) => theme.themeMode,
     );
-    // `getItOrNull`, not `getIt`: the handler is declared in `auth_api` but
-    // implemented by the removable `feature_auth`. With no auth module there is
+    // `getItOrNull`, not `getIt`: the handler is declared in `auth` but
+    // implemented by the removable `auth`. With no auth module there is
     // no session to end, so the row is not offered (arch_check R8).
     final authActions = getItOrNull<IAuthActionHandler>();
 

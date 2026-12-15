@@ -1,7 +1,7 @@
 /// A platform an app can run on — the keys of `AppProfile.platforms`.
 ///
 /// Spelled by name, never by `dart:io` or Flutter: the kernel is pure Dart.
-/// `resolveAppPlatform()` in `core_common` is the one place that maps the
+/// `resolveAppPlatform()` in `platform_core` is the one place that maps the
 /// running device onto one of these.
 enum AppPlatform {
   android,

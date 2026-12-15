@@ -69,7 +69,7 @@ class AppMaterialWrapper extends StatelessWidget {
   /// and nothing clamps the lower end, so a smaller-than-default setting is
   /// respected too.
   ///
-  /// It does not compound with `core_responsive`: `context.sp` sizes a
+  /// It does not compound with `platform_ui`: `context.sp` sizes a
   /// `TextStyle` for the window and never reads the text scaler, which
   /// `Text` applies on top, once, when it lays out.
   Widget _textScaleBuilder(BuildContext context, Widget? child) {
@@ -151,7 +151,7 @@ class AppMaterialWrapper extends StatelessWidget {
     // `getAllOrEmpty`, not `getIt.getAll`: the latter throws when no feature
     // registers `IFeatureLocalization`. Every feature package is removable, so
     // an app built without any of them must still resolve its delegates —
-    // falling back to the global `core_base_ui` ones.
+    // falling back to the global `platform_ui` ones.
     final delegates = [
       ...getAllOrEmpty<IFeatureLocalization>().map((e) => e.delegate),
       ...AppLocalizations.localizationsDelegates,

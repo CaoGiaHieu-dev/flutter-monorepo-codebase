@@ -1,4 +1,4 @@
-/// Constants owned by `core_storage`'s backends.
+/// Constants owned by `platform_infra`'s backends.
 ///
 /// Reserved keys are physical identifiers already written on users'
 /// devices: renaming one orphans what is stored under it.

@@ -7,7 +7,7 @@ import '../database/cache_database.dart';
 part 'cache_entry_model.freezed.dart';
 
 /// Data-layer form of a `cache_entries` row. The generated Drift [CacheEntry]
-/// is converted here, at the boundary, so Drift never leaks past `data_cache`.
+/// is converted here, at the boundary, so Drift never leaks past `cache`.
 /// Not `json_serializable`: rows come from SQLite, not an API payload.
 @freezed
 abstract class CacheEntryModel

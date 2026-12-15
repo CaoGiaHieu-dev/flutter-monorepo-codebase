@@ -5,7 +5,7 @@ import '../flavor.dart';
 /// [value] is `String.fromEnvironment(key)` written with a literal key — the
 /// generated facts emit it inside a `const`, so the define stays a
 /// compile-time constant while the *list* of keys belongs to the app, not to
-/// `platform_kernel`.
+/// `platform_core`.
 final class EnvRule {
   const EnvRule({
     required this.key,

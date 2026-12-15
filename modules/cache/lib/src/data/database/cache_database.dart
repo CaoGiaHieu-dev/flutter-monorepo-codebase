@@ -8,12 +8,12 @@ import 'tables/cache_entries_table.dart';
 part 'cache_database.g.dart';
 part 'dao/cache_entries_dao.dart';
 
-/// SAMPLE — the database owned by `data_cache`, holding only its own tables.
+/// SAMPLE — the database owned by `cache`, holding only its own tables.
 ///
 /// Drift binds tables at compile time and a DAO must be a `part of` its
 /// database, so each package that persists data declares its own database
 /// next to its tables, DAO and data source; deleting the package deletes the
-/// database with it. `core_database` supplies only the mechanism
+/// database with it. `platform_infra` supplies only the mechanism
 /// ([DriftDatabaseOpener], [driftMigrationStrategy], [IDatabaseMigration],
 /// [IDatabaseHandle]).
 @DriftDatabase(tables: [CacheEntries], daos: [CacheEntriesDao])

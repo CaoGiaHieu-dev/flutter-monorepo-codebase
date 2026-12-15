@@ -75,7 +75,7 @@
         <!-- Firebase Cloud Messaging: the channel and small icon used for a
              notification message that arrives while the app is in the
              background (FCM displays it, not the app). The channel id must
-             equal NotificationConstants.CHANNEL_ID in core_notifications,
+             equal NotificationConstants.CHANNEL_ID in platform_notifications,
              and the icon is the flavor's monochrome drawable
              (src/<flavor>/res/drawable-*/ic_notification.png). -->
         <meta-data

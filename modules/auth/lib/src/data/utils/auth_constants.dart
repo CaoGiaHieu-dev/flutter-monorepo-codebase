@@ -1,4 +1,4 @@
-/// REST endpoints owned by `data_auth`.
+/// REST endpoints owned by `auth`.
 class AuthApiConstants {
   AuthApiConstants._();
 
@@ -6,7 +6,7 @@ class AuthApiConstants {
   static const String REFRESH_TOKEN = '/user/refresh-token';
 }
 
-/// Physical storage keys owned by `data_auth` — no other package reads them.
+/// Physical storage keys owned by `auth` — no other package reads them.
 class AuthStorageKeys {
   AuthStorageKeys._();
 

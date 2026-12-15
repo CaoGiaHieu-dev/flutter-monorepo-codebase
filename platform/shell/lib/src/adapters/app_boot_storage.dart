@@ -6,7 +6,7 @@ import 'utils/app_boot_storage_keys.dart';
 /// Owns app-shell-level boot flags (e.g. onboarding-viewed) that don't
 /// belong to any single feature/domain.
 ///
-/// Read by `platform_app_shell` (`AppRouter`'s first-launch location and
+/// Read by `platform_shell` (`AppRouter`'s first-launch location and
 /// `NavigatorWrapperWidget`) — no module reads it. The [StorageValue] stays
 /// private (RULE-44): callers read [viewedOnboard] and write through
 /// [markOnboardViewed].

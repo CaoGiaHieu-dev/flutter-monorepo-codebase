@@ -9,7 +9,7 @@ import '../extensions/l10n_onboarding_extension.dart';
 /// SAMPLE — the app's cold-start location, contributed via `IAppEntryLocation`.
 ///
 /// The button reaches auth through `getItOrNull<AuthNavigator>()` and falls
-/// back to `HomeNavigator` when `feature_auth` is not composed; with neither
+/// back to `HomeNavigator` when `auth` is not composed; with neither
 /// it does nothing. Both navigators come from `*_api` packages, never from
 /// another feature (arch_check R3), which is what keeps a module removable.
 class OnboardingPage extends StatelessWidget {

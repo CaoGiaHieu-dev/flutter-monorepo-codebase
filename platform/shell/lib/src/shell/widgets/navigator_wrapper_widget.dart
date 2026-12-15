@@ -14,7 +14,7 @@ import '../provider/deeplink_provider.dart';
 /// Owns the cold-start redirect (entry location → sign-in location →
 /// post-sign-in location) and reacts to later sign-in / sign-out.
 ///
-/// Everything module-specific arrives through product-neutral `core_di`
+/// Everything module-specific arrives through product-neutral `platform_core`
 /// contracts resolved with `getItOrNull` — [ISessionState] for the session,
 /// [ISignInLocation] / [IPostSignInLocation] for where each case lands — so
 /// this file imports no module package and names no product flow (no auth,
@@ -22,7 +22,7 @@ import '../provider/deeplink_provider.dart';
 /// `null`, the shell treats the app as signed out, and boot falls through to
 /// the registered entry location instead of throwing.
 ///
-/// (`core_ui_kit` is still imported for [AppOverlay]; it lives under
+/// (`platform_ui` is still imported for [AppOverlay]; it lives under
 /// `platform/` because it is a shared UI library, not a removable
 /// feature.)
 class NavigatorWrapperWidget extends StatefulWidget {
@@ -146,7 +146,7 @@ class NavigatorWrapperWidgetState extends State<NavigatorWrapperWidget> {
   /// Returns `true` only when it actually navigated, so the caller can stop.
   ///
   /// `getItOrNull`: [ISignInLocation] is contributed by whichever module owns
-  /// sign-in (`feature_auth` in the samples). If none is part of the build
+  /// sign-in (`auth` in the samples). If none is part of the build
   /// boot must fall through to the next destination instead of throwing —
   /// matching [_onSessionChanged] below, which resolves it optionally too.
   bool _goToSignIn() {
@@ -197,7 +197,7 @@ class NavigatorWrapperWidgetState extends State<NavigatorWrapperWidget> {
 
   /// Surfaces a failed session operation as a toast.
   ///
-  /// Strings come from `core_base_ui`'s global translations rather than a
+  /// Strings come from `platform_ui`'s global translations rather than a
   /// module's, so the shell stays translatable with no module present. No
   /// failure carries text to show: a [SessionServerFailure] is worded by its
   /// code (`failureMessage`), never by a server or diagnostic message.

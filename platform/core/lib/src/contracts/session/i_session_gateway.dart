@@ -3,7 +3,7 @@
 /// ## Why this exists
 ///
 /// `NetworkConfigImpl` in the app shell needs the token and a way to renew
-/// it. Importing `data_auth` and `domain_auth` to read `AuthLocalDataSource`
+/// it. Importing `auth` and `auth` to read `AuthLocalDataSource`
 /// and call `RefreshTokenUseCase` would make the auth module **not
 /// removable** — the shell would fail to compile without it — against the
 /// template's own rules. A `getItOrNull` guard cannot help there: an

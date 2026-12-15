@@ -15,7 +15,7 @@ part 'home_profile_event.dart';
 ///
 /// - `@injectable` factory, created at the route (RULE-10, RULE-21).
 /// - Private Freezed events, `part` / `part of` (RULE-51).
-/// - [ISessionStatusStream] is optional (its only implementer, `feature_auth`,
+/// - [ISessionStatusStream] is optional (its only implementer, `auth`,
 ///   may be left out of an app), so the route passes
 ///   `getItOrNull<ISessionStatusStream>()` as a factory param and `null`
 ///   reads as "signed out".

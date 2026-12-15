@@ -38,11 +38,11 @@ import '../../shared/toolchain.dart';
 ///      `libflutter_linux_gtk.so` exports LLVM `_Unwind_*` symbols that
 ///      otherwise win, and a C++ exception a plugin throws and catches itself
 ///      (flutter_secure_storage_linux without a Secret Service) aborts the app;
-///    - **web**, when the app links `core_database`: `web/sqlite3.wasm` — the
+///    - **web**, when the app links `platform_infra`: `web/sqlite3.wasm` — the
 ///      binary the *resolved* `sqlite3` package names, checked against the
 ///      sha256 it ships in `lib/src/hook/asset_hashes.dart` — and
 ///      `web/drift_worker.js`, compiled from
-///      `platform/infra/database/web/drift_worker.dart` in a temporary
+///      `platform/infra/web/drift_worker.dart` in a temporary
 ///      directory and copied in only when its bytes differ.
 ///
 /// A file whose bytes would not change is never rewritten, so a second run
@@ -707,7 +707,7 @@ String? linkGccSFirst(String cmake) {
 }
 
 /// `web/sqlite3.wasm` and `web/drift_worker.js` for an app that links
-/// `core_database`: what each of the two steps did. A failure is named on
+/// `platform_infra`: what each of the two steps did. A failure is named on
 /// [error]; a download that cannot be made is a warning ([_Step.missing]).
 Future<List<_Step>> _webDatabaseAssets({
   required String root,

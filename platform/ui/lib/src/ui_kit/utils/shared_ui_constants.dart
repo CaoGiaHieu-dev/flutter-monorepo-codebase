@@ -1,11 +1,11 @@
-/// Timing, overlay and default-size constants owned by `core_ui_kit`.
+/// Timing, overlay and default-size constants owned by `platform_ui`.
 ///
 /// Package-internal by convention: these are defaults for the reusable
 /// widgets in this package. Features that need a different value pass it
 /// explicitly through the widget's constructor instead of reading these.
 ///
 /// Sizes are **design pixels**: a widget scales its own default through
-/// `core_responsive` (`context.w/h/r`) when the caller passes nothing. A value
+/// `platform_ui` (`context.w/h/r`) when the caller passes nothing. A value
 /// the caller passes is already scaled and used as-is.
 class SharedUiConstants {
   SharedUiConstants._();

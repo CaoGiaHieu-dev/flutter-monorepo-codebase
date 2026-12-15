@@ -1,9 +1,9 @@
 import 'platform_facts.dart';
 
-/// A window size class — the Material 3 width classes `core_responsive` calls
+/// A window size class — the Material 3 width classes `platform_ui` calls
 /// `WindowSizeClass`, spelled here because the kernel is pure Dart.
 ///
-/// `profile_defaults_test.dart` in `platform_app_shell` keeps the two equal
+/// `profile_defaults_test.dart` in `platform_shell` keeps the two equal
 /// by name and order, so a class added on one side fails a test on the other.
 enum WindowClass {
   /// Under 600 dp: phones in portrait, a flip phone, a narrow split pane.

@@ -7,7 +7,7 @@
 ///
 /// Languages are plain language codes (`'en'`, `'vi'`) — the kernel is pure
 /// Dart and holds no `Locale`. The shell turns them into a `LanguageSet`
-/// (`core_base_ui`), which is the one place a locale decision is made: the
+/// (`platform_ui`), which is the one place a locale decision is made: the
 /// language the app renders in, the picker in settings, the `language` header
 /// every request carries.
 final class LocaleProfile {
@@ -16,7 +16,7 @@ final class LocaleProfile {
       assert(initial != '', 'The initial language needs a language code.');
 
   /// The languages this app offers, as language codes — a subset of what the
-  /// template ships (`assets/language/*.arb` in `core_base_ui`).
+  /// template ships (`assets/language/*.arb` in `platform_ui`).
   ///
   /// The settings picker lists them in this order. Null (the default) is every
   /// language shipped, so adding an ARB file adds a language. A code the template does not ship is ignored; the list must

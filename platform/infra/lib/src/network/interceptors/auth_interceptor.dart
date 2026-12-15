@@ -43,7 +43,7 @@ class AuthInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // The app's `NetworkConfig` supplies an already-resolved, supported
-    // code (the shell's resolves through `core_base_ui`'s `LanguageSet`).
+    // code (the shell's resolves through `platform_ui`'s `LanguageSet`).
     // The default covers a client built without one.
     final locale = getLocale();
     final languageCode = locale == null || locale.isEmpty

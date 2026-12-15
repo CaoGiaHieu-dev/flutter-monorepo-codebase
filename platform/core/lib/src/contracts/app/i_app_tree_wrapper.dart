@@ -6,14 +6,14 @@ import 'package:flutter/widgets.dart';
 /// Some features expose a global controller their own pages read from the
 /// widget tree (`context.read<AuthProvider>()`, a `BlocProvider`, …). Someone
 /// has to mount it above the router. Doing that in the shell meant
-/// `app_material_wrapper.dart` importing `feature_auth` for the
+/// `app_material_wrapper.dart` importing `auth` for the
 /// `ChangeNotifierProvider<AuthProvider>` *type* — a hard reference that
 /// `getItOrNull` cannot soften, and the last thing keeping the auth feature
 /// from being removable.
 ///
 /// ## Deliberately state-management agnostic
 ///
-/// [wrap] returns a plain `Widget` rather than a `provider` type, so `core_di`
+/// [wrap] returns a plain `Widget` rather than a `provider` type, so `platform_core`
 /// stays free of any state-management dependency. A Provider feature returns a
 /// `ChangeNotifierProvider`, a BLoC feature returns a `BlocProvider`, and
 /// neither forces the other's package on the rest of the app.

@@ -80,7 +80,7 @@ AppProfile testProfile({
 );
 
 /// Registers what the shell's own packages register — the 7 required rows —
-/// plus the [DioFailureClassifier] hook `core_network` installs, in
+/// plus the [DioFailureClassifier] hook `platform_infra` installs, in
 /// [getIt]. [skip] leaves some out, by catalog id.
 ///
 /// Needs `getIt.enableRegisteringMultipleInstancesOfOneType()`, like the

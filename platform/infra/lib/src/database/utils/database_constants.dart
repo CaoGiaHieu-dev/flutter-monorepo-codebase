@@ -1,6 +1,6 @@
-/// Constants owned exclusively by `core_database`.
+/// Constants owned exclusively by `platform_infra`.
 ///
-/// `core_database` provides the persistence MECHANISM only — these values
+/// `platform_infra` provides the persistence MECHANISM only — these values
 /// describe the database file itself, never any feature's or domain's data.
 /// Feature/domain-specific keys belong in that package's own `utils/` folder.
 class DatabaseConstants {

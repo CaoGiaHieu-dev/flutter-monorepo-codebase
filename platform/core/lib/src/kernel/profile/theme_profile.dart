@@ -10,7 +10,7 @@ enum ThemeModeSetting {
   dark,
 }
 
-/// A colour of the app palette (`ThemeSystemExtension` in `core_base_ui`) an
+/// A colour of the app palette (`ThemeSystemExtension` in `platform_ui`) an
 /// app may replace — the tokens `context.colors` reads.
 ///
 /// Not listed, so not overridable: `shadow` and `scrim`. `AppShadows` is

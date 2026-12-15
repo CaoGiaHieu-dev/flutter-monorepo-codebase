@@ -10,9 +10,9 @@ import 'package:platform_ui/platform_ui.dart';
 /// pinning is not here: it is the app's declared decision, installed by
 /// `AppInitializer.initBeforeRunApp` from `flavors.<f>.ssl_pinning`.)
 ///
-/// This fulfills dependencies of core_network, using core_ui_kit's
+/// This fulfills dependencies of platform_infra, using platform_ui's
 /// `RetryDialog` for the retry prompt — the only reason
-/// `platform_shell_adapters` depends on the ui group. `core_network` itself
+/// `platform_shell` depends on the ui group. `platform_infra` itself
 /// stays free of widgets: it only calls [onRetryCallback].
 ///
 /// Credentials are never read from a shared storage object — this delegates
@@ -20,7 +20,7 @@ import 'package:platform_ui/platform_ui.dart';
 /// [ILanguageStorage] for the locale) so no cross-domain storage key leaks.
 ///
 /// **This file imports no module.** Importing `AuthLocalDataSource` or
-/// `RefreshTokenUseCase` from `data_auth` / `domain_auth` would make a build
+/// `RefreshTokenUseCase` from `auth` / `auth` would make a build
 /// without the auth module fail to compile — the composition root would
 /// break the removability the rest of the shell preserves. A `getItOrNull`
 /// guard cannot fix that on its own: an unresolved import fails at compile

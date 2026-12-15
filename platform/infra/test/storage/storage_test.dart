@@ -778,7 +778,7 @@ void main() {
   });
 
   group('StorageManager — independently-owned StorageValues', () {
-    // core_storage exposes only the mechanism (StorageManager/StorageValue).
+    // platform_infra exposes only the mechanism (StorageManager/StorageValue).
     // Each consumer package declares and owns its own StorageValue instances
     // with its own keys — there is no shared cross-domain presets object.
     late StorageManager manager;

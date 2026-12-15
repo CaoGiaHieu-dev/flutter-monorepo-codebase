@@ -2,17 +2,17 @@
 ///
 /// The app shell shows a toast when sign-in fails, but it must not learn the
 /// session owner's error types to do so. Previously the shell type-checked
-/// `AuthErrorState` — a `feature_auth` class — which is why deleting that
+/// `AuthErrorState` — a `auth` class — which is why deleting that
 /// package broke the shell at compile time.
 ///
 /// The module that owns the session does the classification (it is the only
 /// layer that knows what a `401` means for its backend) and publishes one of
 /// these. The shell only maps the variant to a globally translated string
-/// from `core_base_ui`.
+/// from `platform_ui`.
 ///
 /// ## Why a plain `sealed class` and not Freezed
 ///
-/// `core_di` is a contract-only package with no code generation of its own;
+/// `platform_core` is a contract-only package with no code generation of its own;
 /// pulling in a Freezed `part` here would mean every consumer waits on
 /// `build_runner` for what is a five-variant tag. Dart 3 `sealed` gives the
 /// exhaustive `switch` that matters, with zero generated files.

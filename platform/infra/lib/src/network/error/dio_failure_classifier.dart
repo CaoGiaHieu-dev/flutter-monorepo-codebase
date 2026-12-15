@@ -17,7 +17,7 @@ import 'package:platform_core/platform_core.dart';
 /// through [ErrorHandler.registerClassifier].
 ///
 /// **Registration is deterministic:** this is an eager `@singleton` of
-/// `core_network`'s DI module whose `@PostConstruct` registers it, so it is
+/// `platform_infra`'s DI module whose `@PostConstruct` registers it, so it is
 /// in place as soon as the `core` DI group has initialised — before any
 /// Dio client exists (every client is lazy) and before any repository runs.
 /// [ApiClient] registers it again when constructed (a no-op after the first

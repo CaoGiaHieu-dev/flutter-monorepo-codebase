@@ -1,4 +1,4 @@
-/// Constants owned exclusively by `data_cache`.
+/// Constants owned exclusively by `cache`.
 class CacheConstants {
   CacheConstants._();
 

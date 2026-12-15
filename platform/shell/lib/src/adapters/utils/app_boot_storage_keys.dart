@@ -1,4 +1,4 @@
-/// Physical storage key owned exclusively by `platform_shell_adapters`' `AppBootStorage`.
+/// Physical storage key owned exclusively by `platform_shell`' `AppBootStorage`.
 class AppBootStorageKeys {
   AppBootStorageKeys._();
 

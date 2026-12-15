@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../gen/assets.gen.dart';
 
-/// Adds the licences of what `core_base_ui` bundles to [LicenseRegistry],
+/// Adds the licences of what `platform_ui` bundles to [LicenseRegistry],
 /// so `showLicensePage` lists them next to the Dart packages'.
 ///
 /// The Plus Jakarta Sans files ship inside the app, and the SIL Open Font

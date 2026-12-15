@@ -14,7 +14,7 @@ import 'package:platform_ui/platform_ui.dart';
 import 'auth_fakes.dart';
 
 /// The contributions other code reaches through DI contracts, not through
-/// imports: the tree wrapper, the `auth_api` action handler, the sign-in path.
+/// imports: the tree wrapper, the `auth` action handler, the sign-in path.
 void main() {
   late FakeAuthRepository repository;
   late AuthProvider auth;

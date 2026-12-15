@@ -1,4 +1,4 @@
-/// Physical storage key owned exclusively by `platform_shell_adapters`' `ThemeStorageImpl`.
+/// Physical storage key owned exclusively by `platform_shell`' `ThemeStorageImpl`.
 class ThemeStorageKeys {
   ThemeStorageKeys._();
 

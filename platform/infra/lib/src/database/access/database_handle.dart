@@ -4,7 +4,7 @@ import 'i_database_handle.dart';
 
 /// Default [IDatabaseHandle], wrapping one database instance.
 ///
-/// Generic over the database type so `core_database` never names a concrete
+/// Generic over the database type so `platform_infra` never names a concrete
 /// database class — that is the whole point of keeping schema out of this
 /// package. The owning package registers it for its own database:
 ///

@@ -5,7 +5,7 @@ import 'package:platform_core/platform_core.dart';
 
 import '../../domain/entities/user_entity.dart';
 
-/// [ISessionStatusStream] provided by `feature_auth`: the neutral stream other
+/// [ISessionStatusStream] provided by `auth`: the neutral stream other
 /// features listen to (home's BLoC), whatever state library the owner uses.
 ///
 /// Registered as the concrete `@singleton`; `AuthDiModule` binds the interface

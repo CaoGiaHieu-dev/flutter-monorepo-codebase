@@ -3,7 +3,7 @@
 ///
 /// ## Why this exists instead of re-exporting a user entity
 ///
-/// If [ISessionStatusStream] carried `UserEntity` from `domain_auth`, the DI
+/// If [ISessionStatusStream] carried `UserEntity` from `auth`, the DI
 /// Hub — and therefore every consumer of it — would depend on one module's
 /// domain package for a *type*. `getItOrNull` cannot soften that: an
 /// unresolved import fails at compile time, not at lookup time, so the

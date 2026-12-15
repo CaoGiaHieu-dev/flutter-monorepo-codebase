@@ -4,7 +4,7 @@ import '../../responsive/context_extension.dart';
 
 /// Responsive spacing scale.
 ///
-/// Every accessor takes a [BuildContext] and resolves through `core_responsive`
+/// Every accessor takes a [BuildContext] and resolves through `platform_ui`
 /// (`context.w` / `context.h`), which scopes rebuilds to the widgets that
 /// actually read a value. Taking a context also lines this up with
 /// `AppTextStyles`, which has always required one.

@@ -39,7 +39,7 @@ dependencies:
     path: ../../modules/dashboard
 
   # External packages this app itself uses. Everything else — the router,
-  # providers, networking, logging — belongs to `platform_app_shell` and the
+  # providers, networking, logging — belongs to `platform_shell` and the
   # composed modules, which declare their own. This list used to name 17
   # packages left over from when the shell lived in this package; the app
   # imports two of them.

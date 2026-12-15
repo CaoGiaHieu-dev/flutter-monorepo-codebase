@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 
 /// One schema step, contributed by the package that owns the affected tables.
 ///
-/// `core_database` deliberately does not know which tables a feature needs.
+/// `platform_infra` deliberately does not know which tables a feature needs.
 /// A package that changes the schema implements this contract next to its own
 /// tables and registers it in its DI module, mirroring how features contribute
 /// routes through `IFeatureRouteModule`:

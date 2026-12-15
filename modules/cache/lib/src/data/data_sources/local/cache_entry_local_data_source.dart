@@ -5,7 +5,7 @@ import '../../database/cache_database.dart';
 import '../../models/cache_entry_model.dart';
 
 /// Signatures speak in [CacheEntryModel], never in Drift's generated row
-/// class, so Drift stays an implementation detail of `data_cache`.
+/// class, so Drift stays an implementation detail of `cache`.
 abstract class ICacheEntryLocalDataSource {
   Future<void> save(String key, String value);
 

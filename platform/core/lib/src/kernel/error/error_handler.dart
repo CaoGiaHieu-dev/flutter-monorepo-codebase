@@ -14,7 +14,7 @@ import 'failures.dart';
 /// The error handler follows these transformation rules:
 /// - [AppException]s → the matching failure
 /// - Types a registered [ErrorClassifier] recognises → its failure (the
-///   kernel names no transport type: `core_network` registers the Dio
+///   kernel names no transport type: `platform_infra` registers the Dio
 ///   classifier — timeouts/connection → NetworkFailure, HTTP error
 ///   responses → ServerFailure / AuthFailure)
 /// - Network-related `dart:io` exceptions → NetworkFailure
@@ -78,7 +78,7 @@ class ErrorHandler {
 
   /// The classifiers [handleError] asks before its own rules — see
   /// [ErrorClassifier]. Registered by the package that owns the error type,
-  /// from its DI module (`core_network` registers `DioFailureClassifier`
+  /// from its DI module (`platform_infra` registers `DioFailureClassifier`
   /// while the `core` DI group initialises, before any request is made).
   static final List<ErrorClassifier> _classifiers = [];
 
@@ -119,7 +119,7 @@ class ErrorHandler {
   /// This is the seam that lets such a failure be reported while it is still
   /// handled: the app shell (`runShellApp`) points it at the optional
   /// `IErrorReporter` as a non-fatal error. The kernel is pure Dart and
-  /// declares no `core_di` dependency, so it exposes a plain callback rather
+  /// declares no `platform_core` dependency, so it exposes a plain callback rather
   /// than resolving the contract itself.
   ///
   /// [stackTrace] is the one passed to [handleError], or the current trace
@@ -151,7 +151,7 @@ class ErrorHandler {
     }
 
     // Types owned by other packages (Dio's `DioException`, registered by
-    // `core_network`), asked in registration order.
+    // `platform_infra`), asked in registration order.
     if (error is Object) {
       for (final classifier in _classifiers) {
         final failure = classifier.classify(error);

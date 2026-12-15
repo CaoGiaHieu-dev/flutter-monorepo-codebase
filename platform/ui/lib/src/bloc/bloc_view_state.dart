@@ -6,7 +6,7 @@ part 'bloc_view_state.freezed.dart';
 /// Standardized generic UI state for Bloc/Cubit screens.
 ///
 /// Named `BlocViewState` — not `ViewState` — on purpose: the Provider branch
-/// (`provider_state_management`) exports its own, **semantically different**
+/// (`platform_ui`) exports its own, **semantically different**
 /// `ViewState` used inside `ViewStateModel<T>`. Both barrels are public, so a
 /// file importing the two packages together would hit a name collision if the
 /// two types shared a name.

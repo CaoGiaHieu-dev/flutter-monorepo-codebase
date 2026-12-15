@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Configuration interface for network services.
-/// This allows the core_network package to remain fully decoupled from
+/// This allows the platform_infra package to remain fully decoupled from
 /// specific storage mechanisms and visual/UI libraries while still performing
 /// authorization injections and displaying UI components like retry dialogs.
 abstract class NetworkConfig {

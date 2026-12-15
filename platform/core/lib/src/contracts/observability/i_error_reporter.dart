@@ -10,7 +10,7 @@
 ///
 /// ## What reaches it
 ///
-/// `runShellApp` (`platform_app_shell`) funnels every *uncaught* error here
+/// `runShellApp` (`platform_shell`) funnels every *uncaught* error here
 /// with `fatal: true` — errors escaping the root zone, errors the framework
 /// catches (`FlutterError.onError`: build, layout, paint, image decoding) and
 /// errors escaping to the engine (`PlatformDispatcher.instance.onError`).

@@ -1,4 +1,4 @@
-/// Constants owned by `domain_core`.
+/// Constants owned by `platform_core`.
 ///
 /// Domain sits at the centre of the architecture and depends on nothing, so
 /// the handful of values its entities need are declared here rather than

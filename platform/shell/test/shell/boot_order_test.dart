@@ -20,7 +20,7 @@ class _Splash implements IAppSplashScreen {
   Widget build() => const SizedBox.shrink();
 }
 
-/// Stands in for `feature_auth`'s tree wrapper, whose `AuthProvider` starts
+/// Stands in for `auth`'s tree wrapper, whose `AuthProvider` starts
 /// its session-restore request as soon as the wrapper builds it — on the
 /// splash, before `AppInitializer.init` has run.
 class _ProbeWrapper extends IAppTreeWrapper {

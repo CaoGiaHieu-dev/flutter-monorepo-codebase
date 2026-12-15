@@ -126,7 +126,7 @@ void main() {
       });
 
       test('a certificate-pin mismatch is a rejected certificate too', () {
-        // The pinning client's exception, which core_network does not
+        // The pinning client's exception, which platform_infra does not
         // import: recognised by the message it has always carried.
         final failure = classify(
           _PinException('No valid SPKI pins found for host: api.example.com'),

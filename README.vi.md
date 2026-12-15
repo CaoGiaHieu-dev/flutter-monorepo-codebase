@@ -97,7 +97,7 @@ dart tools/dependency_sync.dart --check                   # phiên bản khớp 
 
 ## 🏛️ 4. Các quy tắc
 
-Mỗi quy tắc được phát biểu một lần, kèm lý do và cách cưỡng chế, trong [registry quy tắc](docs/vi/reference/01_rules.md#rule-registry). Đây là bản đồ, không phải luật.
+Mỗi quy tắc được phát biểu một lần, kèm lý do và cách cưỡng chế, trong [registry quy tắc](docs/vi/reference/01_rules.md#sổ-đăng-ký-quy-tắc). Đây là bản đồ, không phải luật.
 
 1. **Domain** (`lib/src/domain/` của module) — entity, use case, interface repository, `Result<T>`, `AppFailure`. Dart thuần (RULE-03).
 2. **Data** (`lib/src/data/`) — hiện thực repository của domain trên `platform_infra` (network, storage, database). Data source trả về model, ánh xạ bằng `.toEntity()`; repository trả `Result.failure`, không bao giờ ném lỗi lên UI (RULE-41, RULE-42).

@@ -1,9 +1,9 @@
-/// Constants owned exclusively by `core_network`.
+/// Constants owned exclusively by `platform_infra`.
 ///
-/// Kept inside this package — not in `platform_kernel` — so transport-level
+/// Kept inside this package — not in `platform_core` — so transport-level
 /// details (header names, request-extra flags, log tags) stay invisible to
 /// features and other layers. What an app tunes — the timeouts, extra headers
-/// and redirect policy — is the `NetworkProfile` in `platform_kernel`; the
+/// and redirect policy — is the `NetworkProfile` in `platform_core`; the
 /// fallback language is its `LocaleProfile`.
 class NetworkConstants {
   /// Private constructor to prevent instantiation of this class.

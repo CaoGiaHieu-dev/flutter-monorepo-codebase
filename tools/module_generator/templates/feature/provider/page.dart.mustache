@@ -25,7 +25,7 @@ class {{pascalNameInput}}Page extends StatelessWidget {
         onErrorBuilder: (context, data, message, child) =>
             Center(child: Text(context.l10n.somethingWentWrong)),
         builder: (context, data, child) {
-          // AdaptiveContent (core_responsive) caps the column at a readable
+          // AdaptiveContent (platform_ui) caps the column at a readable
           // width on a tablet or desktop window and changes nothing on a
           // phone. Sizes and type come from the design system, already
           // scaled through context — never a raw number, and never re-scaled

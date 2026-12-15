@@ -21,7 +21,7 @@ import '../utils/shared_ui_constants.dart';
 /// [semanticLabel] describes the image to screen readers. Leave it `null`
 /// for a purely decorative image.
 ///
-/// Sizes arrive already scaled (`context.w(48)`), like every `core_ui_kit`
+/// Sizes arrive already scaled (`context.w(48)`), like every `platform_ui`
 /// widget's; the widget does not scale them again.
 class CustomCacheNetworkImage extends StatelessWidget {
   const CustomCacheNetworkImage(

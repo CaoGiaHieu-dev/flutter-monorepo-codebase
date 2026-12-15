@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:glob/glob.dart';
 import 'package:glob/list_local_fs.dart';
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'parity.dart';
 import 'rule_ids.dart';
@@ -44,15 +43,9 @@ import 'translations.dart';
 ///     directory that holds anything still has to fit something, so a typo'd
 ///     `platform/*/lib/x.dart` is still drift.
 ///   * **Removed samples.** `tools/sample_cleanup/remove_sample.dart` deletes
-///     a sample bundle's packages but leaves `tools/sample_manifest.yaml`
-///     untouched, on purpose: the manifest is how this check knows a path
-///     belonged to a sample. A bundle whose packages are *all* gone from disk
-///     (bar a `modules/<id>/api` package remove_sample kept because another
-///     package still imports it) is "removed", and a dead reference inside it (its package paths, the
-///     emptied `modules/<id>` parent, its `orphaned_contracts`) is summarised
-///     per bundle as expected fallout rather than drift. Delete the bundle's
-///     entry from the manifest once the docs are updated — or never, if you
-///     do not mind the note.
+///     a sample module ([kSampleModules]); a dead reference into a removed
+///     one (`modules/<id>` gone) is summarised as expected fallout rather
+///     than drift.
 ///
 /// A second check runs on the same documents: **en ↔ vi parity**
 /// (`parity.dart`). Every `docs/en/**.md` with a `docs/vi` counterpart, and
@@ -128,8 +121,8 @@ class _Hit {
   final String kind;
 }
 
-/// A sample bundle from `tools/sample_manifest.yaml` whose packages are all
-/// absent from disk — what `remove_sample.dart <bundle> --apply` leaves.
+/// A sample module ([kSampleModules]) absent from disk — what
+/// `remove_sample.dart <id> --apply` leaves.
 class _RemovedBundle {
   _RemovedBundle(this.name, this.paths);
 
@@ -392,11 +385,9 @@ Checks every Markdown file in the repository (skipping ${_skippedDirs.join(', ')
   * markdown links, resolved relative to the file containing them
 
 A span with a <placeholder> segment is a template: only the part before the
-first placeholder must exist. A dead reference inside a sample bundle that
-remove_sample.dart has removed (every package of the bundle absent, per
-tools/sample_manifest.yaml — a module API package remove_sample kept because
-something still imports it aside) is summarised as INFO and does not fail the
-run.
+first placeholder must exist. A dead reference inside a sample module that
+remove_sample.dart has removed (modules/<id> absent) is summarised as INFO and
+does not fail the run.
 
 Known-absent paths belong in tools/docs_check/allowlist.txt, one per line,
 with a `#` comment saying why.
@@ -829,62 +820,25 @@ String _literalPrefix(String pattern) {
   return cut < 0 ? pattern : segments.take(cut).join('/');
 }
 
-/// Every sample bundle in `tools/sample_manifest.yaml` whose packages are
-/// all absent from disk — a module API package (`modules/<id>/api`) aside.
-///
-/// `remove_sample.dart` never edits the manifest, so after `--apply` the
-/// bundle definition is still here while its packages are not — which is the
-/// whole signal. The exception is the module's API package: `remove_sample`
-/// keeps it while another package still imports it, so a bundle whose only
-/// survivor is its `api` directory counts as removed (the API's own paths
-/// still exist and are checked as usual). Any other package left on disk
-/// means the bundle is not removed: a half-deleted bundle is drift, and its
-/// dead references fail as usual.
-List<_RemovedBundle> _removedSampleBundles(String repoRoot) {
-  final file = File(p.join(repoRoot, 'tools', 'sample_manifest.yaml'));
-  if (!file.existsSync()) return const [];
-  final Object? doc;
-  try {
-    doc = loadYaml(file.readAsStringSync());
-  } on YamlException catch (e) {
-    stderr.writeln(
-      'docs_check: tools/sample_manifest.yaml is not valid YAML ($e) — '
-      'references to removed samples are reported as dead.',
-    );
-    return const [];
-  }
-  if (doc is! Map) return const [];
-  final packages = doc['packages'];
-  final bundles = doc['bundles'];
-  if (packages is! Map || bundles is! Map) return const [];
+/// The sample modules the template ships. `remove_sample.dart` deletes
+/// them; the docs keep describing them.
+const List<String> kSampleModules = [
+  'auth',
+  'cache',
+  'dashboard',
+  'home',
+  'onboarding',
+  'settings',
+  'splash',
+];
 
-  final out = <_RemovedBundle>[];
-  bundles.forEach((name, value) {
-    if (value is! Map || value['packages'] is! List) return;
-    final dirs = <String>[
-      for (final pkg in value['packages'] as List)
-        if (packages[pkg] case {'path': final String path}) path,
-    ];
-    bool isApi(String dir) =>
-        dir.startsWith('modules/') && p.posix.basename(dir) == 'api';
-    final required = dirs.where((d) => !isApi(d)).toList();
-    if (required.isEmpty || required.any((d) => _exists(repoRoot, d))) return;
-    out.add(
-      _RemovedBundle('$name', [
-        ...required,
-        // `modules/auth` goes too once its last layer is removed.
-        for (final dir in dirs)
-          if (dir.startsWith('modules/') &&
-              !_exists(repoRoot, p.posix.dirname(dir)))
-            p.posix.dirname(dir),
-        if (value['orphaned_contracts'] case final List<Object?> contracts)
-          for (final c in contracts)
-            if (c is String) c,
-      ]),
-    );
-  });
-  return out;
-}
+/// Every shipped sample module whose `modules/<id>` is gone from disk — what
+/// `remove_sample.dart <id> --apply` leaves. A dead reference into one is
+/// reported as INFO, not as drift.
+List<_RemovedBundle> _removedSampleBundles(String repoRoot) => [
+  for (final id in kSampleModules)
+    if (!_exists(repoRoot, 'modules/$id')) _RemovedBundle(id, ['modules/$id']),
+];
 
 bool _looksLikeRepoPath(String ref) =>
     _topLevelDirs.any((d) => ref.startsWith(d));

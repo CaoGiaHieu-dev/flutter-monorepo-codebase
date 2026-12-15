@@ -12,8 +12,7 @@ typedef ShellErrorCallback = void Function(Object error, StackTrace stack);
 ///
 /// The app's `lib/app/app_hooks.dart` holds one `const ShellHooks appHooks`
 /// and `main.dart` passes it to `runShellApp`. A hook is *code*: data that
-/// fits the manifest (platforms, flavors, capabilities) or the profile
-/// (tuning) belongs there instead, where a gate can read it.
+/// fits the profile (platforms, flavors, tuning) belongs there instead.
 ///
 /// A hook that throws is reported through the error hooks like any other
 /// error in the app zone, and stops the boot at the point it ran.
@@ -80,8 +79,8 @@ final class ShellHooks {
   final FutureOr<String?> Function(BuildContext context, GoRouterState state)?
   redirect;
 
-  /// Applies the window the manifest declares for a desktop platform
-  /// (`platforms.<p>.window`: its initial and minimum size).
+  /// Applies the window the profile declares for a desktop platform
+  /// (`PlatformFacts.window`: its initial and minimum size).
   ///
   /// Runs once during boot, after the shell's own initialisation and before
   /// [afterBoot]. The shell brings no window-management plugin — the app

@@ -92,23 +92,4 @@ void main() {
       }
     });
   });
-
-  group('CapabilityExpectation', () {
-    test('provided and absent are the two states', () {
-      const provided = CapabilityExpectation.provided();
-      const absent = CapabilityExpectation.absent('no crash backend chosen');
-
-      expect(provided, isA<ProvidedCapability>());
-      expect((absent as AbsentCapability).reason, 'no crash backend chosen');
-    });
-
-    test('absent with an empty reason is refused', () {
-      final empty = ''.toString();
-
-      expect(
-        () => AbsentCapability(empty),
-        throwsA(isA<AssertionError>()),
-      );
-    });
-  });
 }

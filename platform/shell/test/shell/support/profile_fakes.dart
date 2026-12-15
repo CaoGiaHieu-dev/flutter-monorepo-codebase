@@ -46,7 +46,6 @@ PlatformFacts platformFacts({
   SplashMode splash = SplashMode.dart,
   WindowFacts? window,
 }) => PlatformFacts(
-  runner: RunnerKind.committed,
   splash: splash,
   orientation: OrientationPolicy.phonesPortrait,
   deepLinks: true,
@@ -54,51 +53,30 @@ PlatformFacts platformFacts({
   window: window,
 );
 
-/// The `capabilities:` declaration for every optional catalog row: the ids in
-/// [provided] are `provided`, every other one `absent`. [overrides] replace a
-/// row, and [omit] leaves one out entirely.
-Map<String, CapabilityExpectation> declare({
-  Set<String> provided = const {},
-  Map<String, CapabilityExpectation> overrides = const {},
-  Set<String> omit = const {},
-}) => {
-  for (final contract in SHELL_CONTRACTS)
-    if (contract.need == ShellNeed.optional && !omit.contains(contract.id))
-      contract.id:
-          overrides[contract.id] ??
-          (provided.contains(contract.id)
-              ? const CapabilityExpectation.provided()
-              : const CapabilityExpectation.absent('not used by this test')),
-};
-
 AppProfile testProfile({
   Map<AppPlatform, PlatformFacts>? platforms,
-  Map<String, CapabilityExpectation>? capabilities,
   SslPinningPolicy? sslPinning,
   DisplayProfile display = const DisplayProfile(),
   RouterProfile router = const RouterProfile(),
 }) => AppProfile(
   display: display,
   router: router,
-  facts: AppFacts(
-    id: 'test_app',
-    name: 'Test App',
-    flavors: const {Flavor.dev, Flavor.staging, Flavor.prod},
-    platforms:
-        platforms ??
-        {
-          AppPlatform.android: platformFacts(),
-          AppPlatform.ios: platformFacts(splash: SplashMode.native),
-        },
-    capabilities: capabilities ?? declare(provided: const {'routes'}),
-    sslPinning:
-        sslPinning ??
-        const SslPinningPolicy({
-          Flavor.dev: SslPinning.disabled('test'),
-          Flavor.staging: SslPinning.disabled('test'),
-          Flavor.prod: SslPinning.disabled('test'),
-        }),
-  ),
+  id: 'test_app',
+  name: 'Test App',
+  flavors: const {Flavor.dev, Flavor.staging, Flavor.prod},
+  platforms:
+      platforms ??
+      {
+        AppPlatform.android: platformFacts(),
+        AppPlatform.ios: platformFacts(splash: SplashMode.native),
+      },
+  sslPinning:
+      sslPinning ??
+      const SslPinningPolicy({
+        Flavor.dev: SslPinning.disabled('test'),
+        Flavor.staging: SslPinning.disabled('test'),
+        Flavor.prod: SslPinning.disabled('test'),
+      }),
 );
 
 /// Registers what the shell's own packages register — the 7 required rows —

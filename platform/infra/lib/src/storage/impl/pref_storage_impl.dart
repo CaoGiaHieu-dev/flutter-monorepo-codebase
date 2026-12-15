@@ -132,8 +132,8 @@ class PrefStorageImpl extends EncryptedStorage {
           'preferences are sealed with the pref master key kept there: they '
           'are left on disk untouched, and this run uses defaults kept in '
           'memory only. On Linux, start and unlock a Secret Service '
-          '(gnome-keyring, KWallet) — or decide `platforms.<p>.secure_storage` '
-          'in apps/<id>/app_manifest.yaml.',
+          '(gnome-keyring, KWallet) — or decide `PlatformFacts.secureStorage` '
+          'in apps/<id>/lib/app/app_profile.dart.',
           tag: _TAG,
           level: LogLevel.WARNING,
         );

@@ -4,7 +4,7 @@ import '../flavor.dart';
 ///
 /// There is no "unset": an app either pins ([SslPinning.pinned]) or says why
 /// it does not ([SslPinning.disabled]). A flavor with no decision on a
-/// platform that can pin is a boot problem (`P04`) and a composer error.
+/// platform that can pin is a boot problem (`P04`).
 ///
 /// Android reads the chain the server sends and iOS the chain its trust
 /// evaluation builds, so a pin may name the leaf or an intermediate there (a

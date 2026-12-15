@@ -128,8 +128,8 @@ class AppConfig {
   /// The per-flavor display name `APP_NAME` from the env file when the build
   /// defines it (`Codebase (DEV)`, `Codebase (STG)`) — that is how a flavor
   /// tells itself apart on a device — else [appName], the app's own name
-  /// (`app.name` in its manifest, carried by `AppFacts.name`), else empty.
-  /// So `app.name` is what the app is called, and `APP_NAME` is the per-flavor
+  /// ([AppProfile.name]), else empty.
+  /// So the profile's `name` is what the app is called, and `APP_NAME` is the per-flavor
   /// override of it.
   static String titleFor(String? appName) {
     const flavorName = EnvConstants.APP_NAME;

@@ -163,7 +163,6 @@ void main() {
 
     test('with push off it asks nothing and reports false', () async {
       const off = PlatformFacts(
-        runner: RunnerKind.scaffold,
         splash: SplashMode.native,
         orientation: OrientationPolicy.free,
         deepLinks: true,
@@ -189,7 +188,7 @@ void main() {
     await expectLater(done, completes);
   });
 
-  group('platforms.<p>.push', () {
+  group('PlatformFacts.push', () {
     late List<({int level, String message})> logged;
 
     setUp(() async {
@@ -215,7 +214,6 @@ void main() {
     });
 
     const off = PlatformFacts(
-      runner: RunnerKind.scaffold,
       splash: SplashMode.native,
       orientation: OrientationPolicy.free,
       deepLinks: true,
@@ -231,15 +229,13 @@ void main() {
       () async {
         registerAppProfile(
           const AppProfile(
-            facts: AppFacts(
-              id: 'admin',
-              name: 'Admin',
-              flavors: {Flavor.dev},
-              platforms: {AppPlatform.windows: off},
-              sslPinning: SslPinningPolicy({
-                Flavor.dev: SslPinning.disabled('test: no pins'),
-              }),
-            ),
+            id: 'admin',
+            name: 'Admin',
+            flavors: {Flavor.dev},
+            platforms: {AppPlatform.windows: off},
+            sslPinning: SslPinningPolicy({
+              Flavor.dev: SslPinning.disabled('test: no pins'),
+            }),
           ),
           platform: AppPlatform.windows,
         );
@@ -254,8 +250,8 @@ void main() {
         expect(
           infos.single.message,
           allOf(
-            contains('platforms.windows.push'),
-            contains('apps/admin/app_manifest.yaml'),
+            contains('PlatformFacts.push of windows'),
+            contains('apps/admin/lib/app/app_profile.dart'),
           ),
         );
         await service.dispose();
@@ -339,7 +335,6 @@ void main() {
 
       test('macOS initialises local notifications', () async {
         const macos = PlatformFacts(
-          runner: RunnerKind.scaffold,
           splash: SplashMode.native,
           orientation: OrientationPolicy.free,
           deepLinks: false,

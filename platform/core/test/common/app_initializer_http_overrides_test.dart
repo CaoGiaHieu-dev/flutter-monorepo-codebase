@@ -12,19 +12,17 @@ const _pinned = SslPinning.pinned(
 );
 
 AppProfile _profile({required SslPinning? decision}) => AppProfile(
-  facts: AppFacts(
-    id: 'overrides',
-    name: 'Overrides',
-    flavors: Flavor.values.toSet(),
-    platforms: {
-      for (final platform in AppPlatform.values)
-        platform: const PlatformFacts.today(),
-    },
-    sslPinning: SslPinningPolicy({
-      if (decision != null)
-        for (final flavor in Flavor.values) flavor: decision,
-    }),
-  ),
+  id: 'overrides',
+  name: 'Overrides',
+  flavors: Flavor.values.toSet(),
+  platforms: {
+    for (final platform in AppPlatform.values)
+      platform: const PlatformFacts.today(),
+  },
+  sslPinning: SslPinningPolicy({
+    if (decision != null)
+      for (final flavor in Flavor.values) flavor: decision,
+  }),
 );
 
 /// `runShellApp` installs certificate pinning before dependency injection

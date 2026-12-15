@@ -9,7 +9,6 @@ import 'package:platform_core/platform_core.dart';
 class _M extends FirebaseModule {}
 
 PlatformFacts _facts({required bool push}) => PlatformFacts(
-  runner: RunnerKind.scaffold,
   splash: SplashMode.native,
   orientation: OrientationPolicy.phonesPortrait,
   deepLinks: false,

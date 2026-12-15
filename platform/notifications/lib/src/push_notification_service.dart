@@ -77,8 +77,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 /// the initial message); the FCM token fetch runs in the background. Read the
 /// token from [tokenStream], not [fcmToken], right after boot.
 ///
-/// An app can switch push off for a platform (`platforms.<p>.push: false` in
-/// its manifest, handed over as [PlatformFacts.push]): [init] then logs one
+/// An app can switch push off for a platform ([PlatformFacts.push]): [init] then logs one
 /// INFO line naming the key and initialises nothing — no Firebase, no
 /// channels, no listeners — and every other method does nothing. The service
 /// stays registered, so a caller needs no platform check of its own.
@@ -416,7 +415,7 @@ class PushNotificationService {
       requestSoundPermission: false,
     );
     // macOS shares the Darwin settings. The web needs none, and Linux and
-    // Windows never get here: push is off there (composer V8).
+    // Windows never get here: push is off there.
     final initializationSettings = InitializationSettings(
       android: _initializationSettingsAndroid,
       iOS: initializationSettingsDarwin,

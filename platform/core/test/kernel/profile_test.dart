@@ -50,9 +50,9 @@ void main() {
     });
   });
 
-  group('AppFacts.platformFor', () {
+  group('AppProfile.platformFor', () {
     test('returns the declared platform and null for the others', () {
-      final facts = mobileFacts();
+      final facts = mobileProfile();
       expect(facts.platformFor(AppPlatform.android), same(androidFacts));
       expect(facts.platformFor(AppPlatform.linux), isNull);
     });
@@ -83,9 +83,8 @@ void main() {
         expect(
           problems.single.action,
           allOf(
-            contains('Add `linux: { runner: scaffold }` under `platforms:`'),
-            contains('apps/mobile/app_manifest.yaml'),
-            contains('dart tools/composer/composer.dart sync --app mobile'),
+            contains('Add `AppPlatform.linux: PlatformFacts()`'),
+            contains('apps/mobile/lib/app/app_profile.dart'),
             contains('dart tools/composer/composer.dart runners --app mobile'),
             contains('ALLOW_UNDECLARED_PLATFORM=true'),
           ),
@@ -122,7 +121,10 @@ void main() {
         expect(_codes(problems), ['P02']);
         expect(problems.single.description, contains('`staging`'));
         expect(problems.single.description, contains('declared: dev, prod'));
-        expect(problems.single.action, contains('apps/mobile/app_manifest'));
+        expect(
+          problems.single.action,
+          contains('apps/mobile/lib/app/app_profile.dart'),
+        );
         // Every runner without native flavors names its flavor by define.
         expect(
           problems.single.action,
@@ -238,8 +240,11 @@ void main() {
             flavor: Flavor.prod,
           );
           expect(_codes(problems), ['P04'], reason: platform.name);
-          expect(problems.single.action, contains('flavors.prod.ssl_pinning'));
-          expect(problems.single.action, contains('disabled: "<reason>"'));
+          expect(
+            problems.single.action,
+            contains('Flavor.prod: SslPinning.pinned'),
+          );
+          expect(problems.single.action, contains('SslPinning.disabled('));
         }
       });
 
@@ -276,7 +281,6 @@ void main() {
 
     group('P05 window declared with no hook', () {
       const windowed = PlatformFacts(
-        runner: RunnerKind.scaffold,
         splash: SplashMode.native,
         orientation: OrientationPolicy.free,
         deepLinks: true,
@@ -301,7 +305,7 @@ void main() {
 
         expect(_codes(problems), ['P05']);
         expect(problems.single.description, contains('linux'));
-        expect(problems.single.action, contains('platforms.linux'));
+        expect(problems.single.action, contains('window:'));
       });
 
       test('is satisfied by a hook', () {
@@ -341,13 +345,11 @@ void main() {
 
     test('an app that declares nothing says so', () {
       const profile = AppProfile(
-        facts: AppFacts(
-          id: 'empty',
-          name: 'Empty',
-          flavors: {},
-          platforms: {},
-          sslPinning: SslPinningPolicy.none(),
-        ),
+        id: 'empty',
+        name: 'Empty',
+        flavors: {},
+        platforms: {},
+        sslPinning: SslPinningPolicy.none(),
       );
 
       final problems = profile.validate(

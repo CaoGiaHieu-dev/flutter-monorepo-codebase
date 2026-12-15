@@ -137,9 +137,7 @@ void main() {
       final error = StateError('window plugin failed');
 
       runShellApp(
-        profile: testProfile(
-          capabilities: declare(provided: const {'routes'}),
-        ),
+        profile: testProfile(),
         hooks: ShellHooks(
           onError: (e, _) => seen.add(e),
           afterBoot: (_) async => throw error,

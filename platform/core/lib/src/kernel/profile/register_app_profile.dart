@@ -57,15 +57,13 @@ void registerAppProfile(
   GetIt? locator,
   bool? allowUndeclaredPlatform,
 }) {
-  final declared = profile.facts.platformFor(platform);
+  final declared = profile.platformFor(platform);
   final allowed =
       allowUndeclaredPlatform ?? ProfileConstants.ALLOW_UNDECLARED_PLATFORM;
   if (declared == null && !allowed) {
     throw StateError(
-      '${profile.facts.id} does not declare the platform ${platform.name}. '
-      'Add it under `platforms:` in apps/${profile.facts.id}/app_manifest.yaml '
-      'and run `dart tools/composer/composer.dart sync --app '
-      '${profile.facts.id}`.',
+      '${profile.id} does not declare the platform ${platform.name}. '
+      'Add it to `platforms:` in apps/${profile.id}/lib/app/app_profile.dart.',
     );
   }
 
@@ -73,7 +71,7 @@ void registerAppProfile(
   _register<AppProfile>(target, profile);
   _register<AppPlatform>(target, platform);
   _register<PlatformFacts>(target, declared ?? const PlatformFacts.today());
-  _register<SslPinningPolicy>(target, profile.facts.sslPinning);
+  _register<SslPinningPolicy>(target, profile.sslPinning);
   _register<RouterProfile>(target, profile.router);
   _register<LocaleProfile>(target, profile.locale);
   _register<ThemeProfile>(target, profile.theme);

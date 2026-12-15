@@ -29,18 +29,16 @@ const _otherPin = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';
 const _anotherPin = 'AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=';
 
 AppProfile _profile(SslPinning decision) => AppProfile(
-  facts: AppFacts(
-    id: 'enforce',
-    name: 'Enforce',
-    flavors: Flavor.values.toSet(),
-    platforms: {
-      for (final platform in AppPlatform.values)
-        platform: const PlatformFacts.today(),
-    },
-    sslPinning: SslPinningPolicy({
-      for (final flavor in Flavor.values) flavor: decision,
-    }),
-  ),
+  id: 'enforce',
+  name: 'Enforce',
+  flavors: Flavor.values.toSet(),
+  platforms: {
+    for (final platform in AppPlatform.values)
+      platform: const PlatformFacts.today(),
+  },
+  sslPinning: SslPinningPolicy({
+    for (final flavor in Flavor.values) flavor: decision,
+  }),
 );
 
 /// What the shell's certificate handling actually *does*, not only that an

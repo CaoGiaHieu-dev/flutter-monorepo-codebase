@@ -4,10 +4,9 @@ import 'app/app_hooks.dart';
 import 'app/app_profile.dart';
 import 'di/injection.dart';
 
-/// Same shell, same boot, different composition: everything this app is made
-/// of is declared in `app_manifest.yaml` and generated into
-/// `app/app_profile.dart` (what it is) and `di/injection.dart` (what it
-/// composes).
+/// The whole boot sequence lives in `platform_shell`; this app supplies what
+/// it is (`app/app_profile.dart`), the code it runs at fixed points
+/// (`app/app_hooks.dart`) and the modules it composes (`di/injection.dart`).
 void main() => runShellApp(
   profile: appProfile,
   hooks: appHooks,

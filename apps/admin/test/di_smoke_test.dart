@@ -9,7 +9,7 @@ import 'package:platform_shell/platform_shell.dart';
 import 'package:platform_ui/platform_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Boots this app's real, generated DI graph — the one `main.dart` runs.
+/// Boots this app's real DI graph — the one `main.dart` runs.
 ///
 /// `flutter analyze` cannot see a DI ordering bug: an eager `@Singleton`
 /// injecting a type a later group registers, a `@preResolve` that throws, a
@@ -19,15 +19,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// test doubles.
 ///
 /// It names no module on purpose (only `injection.dart` may — arch_check
-/// R10): it checks what the shell resolves, however the manifest composes
+/// R10): it checks what the shell resolves, however `injection.dart` composes
 /// the app.
 ///
-/// For every platform the manifest declares but the web, times every flavor,
+/// For every platform the profile declares but the web, times every flavor,
 /// the graph is booted with the app's profile registered, as `runShellApp`
-/// does, and then held to what `app_manifest.yaml` declares:
-/// `checkAppContract` compares each optional contract's `provided` /
-/// `absent` with what the graph registered, and asserts the required ones, a
-/// screen, unique tab orders and a router that assembles (RULE-63, RULE-81).
+/// does (RULE-63).
 /// Each boot names its platform twice — to the shell
 /// (`debugAppPlatformOverride`, so the platform's facts reach DI: the
 /// secure-storage policy, push) and to the plugins
@@ -54,13 +51,13 @@ void main() {
 
   tearDown(resetDependencies);
 
-  for (final platform in appFacts.platforms.keys.where(
+  for (final platform in appProfile.platforms.keys.where(
     (p) => p != AppPlatform.web,
   )) {
-    for (final flavor in appFacts.flavors) {
+    for (final flavor in appProfile.flavors) {
       test(
         '${platform.name} · ${flavor.name}: the graph boots, every lazy '
-        'singleton and factory builds, and the declaration matches it',
+        'singleton and factory builds',
         () async {
           debugAppPlatformOverride = platform;
           debugDefaultTargetPlatformOverride = _targetOf(platform);
@@ -116,20 +113,13 @@ void main() {
               );
             }
           }
-
-          final report = checkAppContract(
-            appProfile,
-            flavor: flavor,
-            platform: platform,
-          );
-          expect(report.problems, isEmpty, reason: report.explain());
         },
       );
     }
   }
 
   test('every declared platform and flavor is a valid way to start', () {
-    // The boot's own question for each `platform / flavor` the manifest
+    // The boot's own question for each `platform / flavor` the profile
     // declares, with the hooks `main.dart` passes: a platform that declares a
     // `window` needs `appHooks.configureWindow` (P05).
     expect(checkDeclaredStarts(appProfile, appHooks), isEmpty);

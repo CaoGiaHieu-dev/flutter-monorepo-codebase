@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:http_security_pinning/http_security_pinning.dart';
 
 import '../../kernel/flavor.dart';
-import '../../kernel/profile/app_facts.dart';
 import '../../kernel/profile/app_platform.dart';
 import '../../kernel/profile/app_profile.dart';
 import '../../kernel/profile/display_profile.dart';
@@ -43,8 +42,7 @@ class AppInitializer {
   /// [profile].
   ///
   /// Certificate pinning follows the app's declared decision for the [flavor]
-  /// this run is built as (`AppConfig.appFlavor`): `flavors.<f>.
-  /// ssl_pinning` in the manifest, carried by [AppFacts.sslPinning]
+  /// this run is built as (`AppConfig.appFlavor`): [AppProfile.sslPinning]
   /// ([SslPinningPolicy]). Pinned installs the pinning client with exactly
   /// those hashes — a hash the client cannot parse throws an
   /// [InvalidPinException] here, so the boot stops with the pin named
@@ -186,13 +184,12 @@ class AppInitializer {
     _applyDeclaredPinning(profile, flavor);
   }
 
-  /// Pinning as the app's manifest decided it for the current flavor
-  /// (`flavors.<f>.ssl_pinning`): pinned installs the pinning client with
+  /// Pinning as the app's profile decided it for the current flavor: pinned installs the pinning client with
   /// exactly those hashes, disabled logs the declared reason, and no decision
   /// at all — which `AppProfile.validate` already refuses (`P04`) — is an
   /// ERROR.
   static void _applyDeclaredPinning(AppProfile profile, Flavor flavor) {
-    final decision = profile.facts.sslPinning.decisionFor(flavor);
+    final decision = profile.sslPinning.decisionFor(flavor);
     switch (decision) {
       case PinnedSsl(:final hashes):
         HttpOverrides.global = _MyHttpSecurityPinningHttpOverrides(hashes);
@@ -206,8 +203,8 @@ class AppInitializer {
       case null:
         DynamicLogger.log(
           'SSL pinning has no decision for flavor ${flavor.name} in '
-          'apps/${profile.facts.id}/app_manifest.yaml '
-          '(flavors.${flavor.name}.ssl_pinning). Traffic is NOT pinned.',
+          'apps/${profile.id}/lib/app/app_profile.dart (sslPinning). '
+          'Traffic is NOT pinned.',
           tag: 'Security',
           level: LogLevel.ERROR,
         );
@@ -221,8 +218,7 @@ class AppInitializer {
     // An undeclared platform (`P01`, only reachable with
     // ALLOW_UNDECLARED_PLATFORM) runs on the template defaults, as the boot
     // does everywhere else.
-    final facts =
-        profile.facts.platformFor(platform) ?? const PlatformFacts.today();
+    final facts = profile.platformFor(platform) ?? const PlatformFacts.today();
     await SystemChrome.setPreferredOrientations(
       preferredOrientationsFor(
         _shortestSideAtLaunch(),
@@ -236,7 +232,7 @@ class AppInitializer {
   /// The orientations to allow on a display whose shortest side is
   /// [shortestSide] logical pixels (`null` when it could not be measured),
   /// under the platform's declared [policy]
-  /// (`platforms.<p>.orientation` in the app manifest).
+  /// (`PlatformFacts.orientation`).
   ///
   /// - [OrientationPolicy.phonesPortrait], the default: a phone-sized display
   ///   (shortest side below [phoneMaxShortestSide] — the app's

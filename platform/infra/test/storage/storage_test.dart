@@ -16,7 +16,6 @@ const _warning = 900;
 /// The facts of a Linux runner that decides [policy] for a missing secure
 /// store.
 PlatformFacts _linuxFacts(SecureStoragePolicy policy) => PlatformFacts(
-  runner: RunnerKind.scaffold,
   splash: SplashMode.native,
   orientation: OrientationPolicy.free,
   deepLinks: false,
@@ -275,7 +274,7 @@ void main() {
           fallbackWarnings.single.message,
           allOf(
             contains('PlatformException'),
-            contains('platforms.<p>.secure_storage'),
+            contains('PlatformFacts.secureStorage'),
           ),
         );
       },
@@ -580,7 +579,7 @@ void main() {
           fallbackWarnings().single.message,
           allOf(
             contains('PlatformException'),
-            contains('platforms.<p>.secure_storage'),
+            contains('PlatformFacts.secureStorage'),
           ),
         );
 

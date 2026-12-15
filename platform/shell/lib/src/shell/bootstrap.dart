@@ -7,7 +7,6 @@ import 'package:platform_core/platform_core.dart';
 import 'package:platform_ui/platform_ui.dart';
 
 import 'boot/boot_error_app.dart';
-import 'composition/composition_check.dart';
 import 'main_scope.dart';
 import 'navigation/app_router.dart';
 import 'root_app.dart';
@@ -16,9 +15,8 @@ import 'shell_hooks.dart';
 /// Boots an app built on this shell.
 ///
 /// Every app's `main.dart` is one call to this, passing what the app *is* —
-/// its [profile], whose facts are generated from `app_manifest.yaml` — the
-/// code it runs at fixed points ([hooks]) and the `configureDependencies`
-/// generated for it from the same manifest:
+/// its [profile] (`lib/app/app_profile.dart`), the code it runs at fixed
+/// points ([hooks]) and its `configureDependencies` (`lib/di/injection.dart`):
 ///
 /// ```dart
 /// void main() => runShellApp(
@@ -29,50 +27,32 @@ import 'shell_hooks.dart';
 /// ```
 ///
 /// The boot sequence itself is identical across apps — [profile] checks,
-/// [AppInitializer.initBeforeRunApp] (logger + certificate pinning), DI, the
-/// composition check, then the splash, then [AppInitializer.init], then the
+/// [AppInitializer.initBeforeRunApp] (logger + certificate pinning), DI,
+/// then the splash, then [AppInitializer.init], then the
 /// router — so it lives here rather than being copied into each `main.dart`,
 /// where the copies would drift.
 ///
 /// ## The app profile
 ///
-/// The [profile] is required: an app that does not say where it runs and what
-/// it provides is the problem the declaration exists to remove. The shell does
-/// four things with it:
+/// The [profile] is required. The shell does three things with it:
 ///
 /// 1. **Before DI**, [AppProfile.validate] runs for the platform
 ///    (`resolveAppPlatform`) and flavor this build is. A problem — an
 ///    undeclared platform or flavor, a required `--dart-define` that is
 ///    empty, a missing pin decision — stops the boot at [runBootError]'s
-///    screen, and `configureDependencies` is never called. Starting on a
-///    platform the manifest does not declare would be a blank window with
-///    no error. `--dart-define=ALLOW_UNDECLARED_PLATFORM=true` turns the
-///    undeclared-platform problem into a logged warning, for a developer's
-///    quick look.
+///    screen, and `configureDependencies` is never called.
+///    `--dart-define=ALLOW_UNDECLARED_PLATFORM=true` turns the
+///    undeclared-platform problem into a logged warning, for a quick look.
 /// 2. The profile and its sections are registered ([registerAppProfile]),
 ///    and so are the [hooks] (`getItOrNull<ShellHooks>()`), still before DI,
 ///    so anything built while the graph initialises can read them.
 /// 3. **Before DI** too, [AppInitializer.initBeforeRunApp] installs the
 ///    certificate handling (the declared pins, or the debug dev-flavor
-///    bypass) as the global `HttpOverrides`. It needs only the profile, never
-///    the graph, so nothing the graph builds afterwards — an eager singleton,
-///    a contract implementation [checkAppContract] instantiates — can open a
-///    connection ahead of it.
-/// 4. **After DI**, [checkAppContract] holds the app's `capabilities:`
-///    declaration to what the graph registered ([handleCompositionReport]).
-///    In a dev or staging flavor, or a debug or profile build, a mismatch
-///    stops the boot with the same screen; in a production release it is
-///    logged and reported as a non-fatal error and the app starts anyway — a
-///    removed module must still run (RULE-05). The check resolves every
-///    optional contract and assembles the router, so a registration whose
-///    constructor throws is one more problem (`C10`) in that same report, not
-///    an exception that ends the boot before any screen. An app's DI smoke
-///    test should call [checkAppContract] on the graph it boots, so CI finds
-///    the mismatch before a release does.
+///    bypass) as the global `HttpOverrides`, so nothing the graph builds can
+///    open a connection ahead of it.
 ///
 /// The Dart splash is chosen by the platform's declared `splash`
-/// (`platforms.<p>.splash` in the manifest), not by a fork on the operating
-/// system.
+/// (`PlatformFacts.splash`), not by a fork on the operating system.
 ///
 /// ## Hooks
 ///
@@ -80,15 +60,15 @@ import 'shell_hooks.dart';
 /// ([ShellHooks.onError], [ShellHooks.onNonFatalError]),
 /// [ShellHooks.beforeDependencies] and [ShellHooks.afterBoot], the router's
 /// [ShellHooks.navigatorObservers] and [ShellHooks.redirect], and
-/// [ShellHooks.configureWindow] for a desktop window the manifest declares.
+/// [ShellHooks.configureWindow] for a desktop window the profile declares.
 /// Those that take it receive an [AppRuntime].
 ///
 /// ## What the profile tunes
 ///
-/// Beside the generated facts, the profile's sections reach the shell:
+/// The profile's sections reach the shell:
 /// `profile.display` (artboard, scale policy, OS font-size cap) goes to
 /// [MainScope] and the app tree, `profile.router` to [AppRouter], and each
-/// platform's `orientation`, `deep_links`, `push` and `window` to the code
+/// platform's `orientation`, `deepLinks`, `push` and `window` to the code
 /// that acts on them. All default to the template's own behaviour.
 ///
 /// ## Errors
@@ -253,8 +233,7 @@ Future<void> _boot({
   // `HttpOverrides.global`, and Dio keeps the first `HttpClient` it
   // creates, so it must be in place before anything the graph
   // instantiates can open a connection: an eager singleton while it
-  // initialises, a contract implementation `checkAppContract` resolves
-  // right after, the controller of a feature's `IAppTreeWrapper` on the
+  // initialises, the controller of a feature's `IAppTreeWrapper` on the
   // splash (auth restores its session with a token refresh). It reads the
   // profile only — the declared pins — and needs no registration.
   AppInitializer.initBeforeRunApp(
@@ -265,25 +244,13 @@ Future<void> _boot({
 
   await configureDependencies();
 
-  final report = checkAppContract(
-    runtime.profile,
-    flavor: runtime.flavor,
-    platform: runtime.platform,
-  );
-  final goesOn = handleCompositionReport(
-    report,
-    onNonFatalError: hooks.onNonFatalError,
-  );
-  if (!goesOn) return;
-
   // The platform's declared `splash` decides — iOS keeps its native launch
   // screen for the whole boot by default, so no Dart splash is built there.
   // `SplashMode.native` holds the first frame until boot ends: the launch
   // screen stays up on Android and iOS, and on the web and the desktop
   // nothing is painted meanwhile.
   final platformFacts =
-      profile.facts.platformFor(runtime.platform) ??
-      const PlatformFacts.today();
+      profile.platformFor(runtime.platform) ?? const PlatformFacts.today();
   final usesDartSplash = platformFacts.splash == SplashMode.dart;
 
   await MainScope(
@@ -403,8 +370,8 @@ Map<String, List<ProfileProblem>> checkDeclaredStarts(
   bool checkEnv = false,
 }) {
   final problems = <String, List<ProfileProblem>>{};
-  for (final platform in profile.facts.platforms.keys) {
-    for (final flavor in profile.facts.flavors) {
+  for (final platform in profile.platforms.keys) {
+    for (final flavor in profile.flavors) {
       final found = profile.validate(
         platform: platform,
         flavor: flavor,
@@ -418,56 +385,16 @@ Map<String, List<ProfileProblem>> checkDeclaredStarts(
   return problems;
 }
 
-/// The problem code of a platform the manifest does not declare.
+/// The problem code of a platform the profile does not declare.
 const String _undeclaredPlatform = 'P01';
 
 /// Whether a boot that finds a problem stops and shows the full diagnostics:
 /// in a debug or profile build, or a flavor that is not production.
 ///
-/// A production release instead shows a generic message when the problem
-/// leaves it no choice (an undeclared platform), and logs and carries on when
-/// the app can still run (a composition mismatch after DI) — it never locks
-/// users out over a declaration that is out of date.
+/// A production release instead shows a generic message.
 @visibleForTesting
 bool showsBootDiagnostics(Flavor flavor, {bool isRelease = kReleaseMode}) =>
     !isRelease || flavor != Flavor.prod;
-
-/// What the boot does with what [checkAppContract] found after DI — and
-/// whether it goes on (`true`) or stops (`false`).
-///
-/// - A clean [report]: goes on, silently.
-/// - Where diagnostics are shown ([showsBootDiagnostics]): the boot stops at
-///   [runBootError]'s screen with every problem.
-/// - A production release: goes on. It never locks users out of a build whose
-///   only fault is a declaration out of date, so the report is logged to
-///   `DynamicLogger` as an ERROR and handed, as a non-fatal error, to
-///   [onNonFatalError] and the registered `IErrorReporter`.
-///
-/// [isRelease] stands in for `kReleaseMode`, a compile-time constant that a
-/// test cannot flip.
-@visibleForTesting
-bool handleCompositionReport(
-  CompositionReport report, {
-  ShellErrorCallback? onNonFatalError,
-  bool isRelease = kReleaseMode,
-}) {
-  if (report.isClean) return true;
-
-  if (showsBootDiagnostics(report.flavor, isRelease: isRelease)) {
-    runBootError(report.problems, detailed: true);
-    return false;
-  }
-
-  DynamicLogger.log(report.explain(), tag: 'Boot', level: LogLevel.ERROR);
-  _report(
-    StateError(report.explain()),
-    StackTrace.current,
-    fatal: false,
-    reason: 'the app composition does not match its declaration',
-    onError: onNonFatalError,
-  );
-  return true;
-}
 
 /// Binds [hooks] and [runtime] under their exact types before DI, so a class
 /// the graph builds can read them — `AppRouter` reads the router hooks with
@@ -489,7 +416,7 @@ void _register<T extends Object>(T instance) {
   getIt.registerSingleton<T>(instance);
 }
 
-const String _library = 'platform_app_shell';
+const String _library = 'platform_shell';
 
 /// Installs the shell's error hooks. [runShellApp] calls it first thing;
 /// exposed for tests.

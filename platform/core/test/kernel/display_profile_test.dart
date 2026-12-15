@@ -111,8 +111,7 @@ void main() {
     });
 
     test('given, they are kept', () {
-      final profile = AppProfile(
-        facts: mobileFacts(),
+      final profile = mobileProfile(
         display: const DisplayProfile(textScaleMax: 3.0),
         router: const RouterProfile(
           entry: EntryPolicy.never,

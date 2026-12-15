@@ -1,9 +1,8 @@
 /// One thing wrong with how an app declares or composes itself, in a shape a
 /// person can act on.
 ///
-/// The same type is produced at boot (`AppProfile.validate`), in the smoke
-/// test (`checkAppContract`) and by composer, so a problem reads the same
-/// wherever it is found.
+/// Produced by `AppProfile.validate`, at boot and in an app's smoke test, so
+/// a problem reads the same wherever it is found.
 final class ProfileProblem {
   const ProfileProblem({
     required this.code,

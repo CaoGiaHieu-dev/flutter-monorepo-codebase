@@ -7,7 +7,7 @@ const _problems = [
   ProfileProblem(
     code: 'P01',
     description: 'Boot stopped: `mobile` is running on linux.',
-    action: 'Add `linux:` under `platforms:` in apps/mobile/app_manifest.yaml.',
+    action: 'Add `AppPlatform.linux: PlatformFacts()` to `platforms:` in apps/mobile/lib/app/app_profile.dart.',
   ),
   ProfileProblem(
     code: 'C02',
@@ -37,8 +37,8 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Action: Add `linux:` under `platforms:` in '
-          'apps/mobile/app_manifest.yaml.',
+          'Action: Add `AppPlatform.linux: PlatformFacts()` to `platforms:` '
+          'in apps/mobile/lib/app/app_profile.dart.',
         ),
         findsOneWidget,
       );
@@ -58,7 +58,7 @@ void main() {
       expect(find.text('Please try again'), findsOneWidget);
       expect(find.textContaining('P01'), findsNothing);
       expect(find.textContaining('linux'), findsNothing);
-      expect(find.textContaining('app_manifest'), findsNothing);
+      expect(find.textContaining('app_profile.dart'), findsNothing);
     });
 
     testWidgets('a long report scrolls on a small phone instead of '

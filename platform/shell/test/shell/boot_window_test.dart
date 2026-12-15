@@ -185,7 +185,6 @@ void main() {
       double? w;
       runShellApp(
         profile: testProfile(
-          capabilities: declare(provided: const {'tabs'}),
           display: display ?? const DisplayProfile(),
         ),
         configureDependencies: () async {

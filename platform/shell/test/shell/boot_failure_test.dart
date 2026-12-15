@@ -177,9 +177,7 @@ void main() {
       final errors = <Object>[];
 
       runShellApp(
-        profile: testProfile(
-          capabilities: declare(provided: const {'routes', 'splash'}),
-        ),
+        profile: testProfile(),
         hooks: ShellHooks(
           onError: (error, _) => errors.add(error),
           afterBoot: (_) async => throw StateError('hook bug'),
@@ -324,18 +322,7 @@ void main() {
 
       runShellApp(
         hooks: ShellHooks(afterBoot: (_) async => reachedRestoreWait = true),
-        profile: testProfile(
-          capabilities: declare(
-            provided: const {
-              'routes',
-              'splash',
-              'session_state',
-              'session_gateway',
-              'session_refresh',
-              'sign_in',
-            },
-          ),
-        ),
+        profile: testProfile(),
         configureDependencies: () async {
           await graph(splash: true);
           getIt

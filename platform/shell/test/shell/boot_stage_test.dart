@@ -15,7 +15,7 @@ const _problems = [
   ProfileProblem(
     code: 'P01',
     description: 'Boot stopped: `mobile` is running on linux.',
-    action: 'Add `linux: { runner: scaffold }` under `platforms:`.',
+    action: 'Add `AppPlatform.linux: PlatformFacts()` to `platforms:`.',
   ),
 ];
 

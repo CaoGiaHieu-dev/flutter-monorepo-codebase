@@ -4,7 +4,6 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../composer/src/manifest_v2.dart';
 import '../composer/src/runners.dart';
 import '../shared/toolchain.dart';
 
@@ -176,18 +175,11 @@ void main() {
     dir: p.join(root.path, 'apps', 'demo'),
     pubspecName: 'demo_app',
     linksDatabase: database,
-    decl: AppDeclaration(
-      name: 'Demo',
-      org: org,
-      entrypoint: 'lib/main.dart',
-      flavors: const {},
-      env: const [],
-      platforms: [
-        for (final entry in platforms.entries)
-          PlatformDecl(entry.key, entry.value, null),
-      ],
-      capabilities: const {},
-    ),
+    org: org,
+    generated: [
+      for (final entry in platforms.entries)
+        if (entry.value == 'scaffold') entry.key,
+    ],
   );
 
   Future<int> generate(
@@ -528,7 +520,8 @@ void main() {
   });
 
   test(
-    'a committed platform is refused, and nothing is written into it',
+    'a platform the .gitignore does not ignore is refused for --app, and '
+    'nothing is written into it',
     () async {
       final mobile = app(
         platforms: {'android': 'committed', 'web': 'scaffold'},
@@ -536,14 +529,12 @@ void main() {
 
       final code = await generate([
         mobile,
-      ], request: const RunnersRequest(platforms: ['android']));
+      ], request: const RunnersRequest(app: 'demo', platforms: ['android']));
 
       expect(code, 1);
       expect(
         errors.join('\n'),
-        contains(
-          'apps/demo/android/ is committed — composer never writes into it',
-        ),
+        contains('apps/demo/.gitignore does not ignore `/android/`'),
       );
       expect(calls, isEmpty);
       // Without --platform, a committed runner is simply not selected.

@@ -5,7 +5,7 @@ import 'package:mobile_app/app/app_profile.dart';
 import 'package:platform_core/platform_core.dart';
 import 'package:platform_shell/platform_shell.dart';
 
-/// Booting this app on a platform its manifest does not declare would be a
+/// Booting this app on a platform its profile does not declare would be a
 /// permanently blank window with no error (on Linux, before this app declared
 /// it, `Firebase.initializeApp` never returned). The boot stops before dependency injection instead and says
 /// what to do — and `ALLOW_UNDECLARED_PLATFORM` is the one way past it.
@@ -15,7 +15,7 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('stops before DI on windows with the manifest-key message', (
+  testWidgets('stops before DI on windows with the message naming the fix', (
     tester,
   ) async {
     debugAppPlatformOverride = AppPlatform.windows;
@@ -39,18 +39,18 @@ void main() {
     expect(diCalls, 0, reason: 'configureDependencies must not run');
     expect(
       find.textContaining(
-        '`mobile` is running on windows, which its manifest does not declare '
+        '`mobile` is running on windows, which its profile does not declare '
         '(declared: android, ios, web, linux)',
       ),
       findsOneWidget,
     );
     expect(
-      find.textContaining('apps/mobile/app_manifest.yaml'),
+      find.textContaining('apps/mobile/lib/app/app_profile.dart'),
       findsOneWidget,
     );
     expect(
       find.textContaining(
-        'dart tools/composer/composer.dart sync --app mobile',
+        'dart tools/composer/composer.dart runners --app mobile',
       ),
       findsOneWidget,
     );

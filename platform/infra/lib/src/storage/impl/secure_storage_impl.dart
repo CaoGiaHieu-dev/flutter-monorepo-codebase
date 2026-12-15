@@ -20,8 +20,7 @@ const String _TAG = 'SecureStorageImpl';
 /// Registered as [StorageInterface] with named qualifier 'Secure' via DI.
 ///
 /// What happens when the platform offers no secure store at all is the
-/// app's decision per platform ([PlatformFacts.secureStorage], from
-/// `platforms.<p>.secure_storage` in its manifest): stop the boot with
+/// app's decision per platform ([PlatformFacts.secureStorage]): stop the boot with
 /// nothing deleted, or keep secure values in memory for the run.
 @Injectable(as: StorageInterface)
 @Named('Secure')
@@ -105,8 +104,8 @@ class SecureStorageImpl extends EncryptedStorage {
         'Secure storage is unavailable (${e.runtimeType}): secure values are '
         'kept in memory for this run only and nothing secure is written to '
         'disk. On Linux, start and unlock a Secret Service (gnome-keyring, '
-        'KWallet) — or decide `platforms.<p>.secure_storage` in '
-        'apps/<id>/app_manifest.yaml.',
+        'KWallet) — or decide `PlatformFacts.secureStorage` in '
+        'apps/<id>/lib/app/app_profile.dart.',
         tag: _TAG,
         level: LogLevel.WARNING,
       );

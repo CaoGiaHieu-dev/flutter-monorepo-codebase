@@ -25,7 +25,7 @@ void main() {
         expect(locator<AppProfile>(), same(profile));
         expect(locator<AppPlatform>(), AppPlatform.ios);
         expect(locator<PlatformFacts>(), same(iosFacts));
-        expect(locator<SslPinningPolicy>(), same(profile.facts.sslPinning));
+        expect(locator<SslPinningPolicy>(), same(profile.sslPinning));
         expect(locator<RouterProfile>(), same(profile.router));
         expect(locator<LocaleProfile>(), same(profile.locale));
         expect(locator<ThemeProfile>(), same(profile.theme));
@@ -51,7 +51,6 @@ void main() {
       // Nothing else is bound: the facts are read through the profile, and a
       // section a class is not DI-built for (`DisplayProfile`) is handed to
       // it by `runShellApp`.
-      expect(locator.isRegistered<AppFacts>(), isFalse);
       expect(locator.isRegistered<DisplayProfile>(), isFalse);
     });
 
@@ -90,7 +89,7 @@ void main() {
 
       expect(locator<AppProfile>(), same(second));
       expect(locator<PlatformFacts>(), same(linuxFacts));
-      expect(locator<SslPinningPolicy>(), same(second.facts.sslPinning));
+      expect(locator<SslPinningPolicy>(), same(second.sslPinning));
     });
 
     test('the same profile on another platform swaps only the facts', () {
@@ -122,7 +121,7 @@ void main() {
             allOf(
               contains('mobile'),
               contains('linux'),
-              contains('apps/mobile/app_manifest.yaml'),
+              contains('apps/mobile/lib/app/app_profile.dart'),
             ),
           ),
         ),

@@ -29,8 +29,7 @@ import '../navigation/app_router.dart';
 /// has no session to guard, and routes every link.
 ///
 /// An app can switch deep links off for a platform
-/// (`platforms.<p>.deep_links: false` in its manifest, handed over as
-/// [PlatformFacts.deepLinks]): [initAppLink] then logs one INFO line naming
+/// ([PlatformFacts.deepLinks]): [initAppLink] then logs one INFO line naming
 /// the key and subscribes to nothing.
 @lazySingleton
 class DeeplinkProvider extends ChangeNotifier with DisposeGuard {
@@ -59,7 +58,7 @@ class DeeplinkProvider extends ChangeNotifier with DisposeGuard {
       if (!_loggedOff) {
         _loggedOff = true;
         DynamicLogger.log(
-          'Deep links are off: ${platformSwitchKey('deep_links')} is false, '
+          'Deep links are off: ${platformSwitchKey('deepLinks')} is false, '
           'so incoming links are not listened to.',
           tag: 'DeepLink',
           level: LogLevel.INFO,

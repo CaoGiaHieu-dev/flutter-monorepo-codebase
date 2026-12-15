@@ -10,16 +10,16 @@ void main() {
     test('without a registered profile it names the key generically', () {
       expect(
         platformSwitchKey('push'),
-        'platforms.<platform>.push in the app manifest',
+        "PlatformFacts.push of <platform> in the app's profile",
       );
     });
 
-    test('names the platform, the key and the manifest of the app', () {
+    test('names the platform, the setting and the profile of the app', () {
       registerAppProfile(mobileProfile(), platform: AppPlatform.ios);
 
       expect(
-        platformSwitchKey('deep_links'),
-        'platforms.ios.deep_links in apps/mobile/app_manifest.yaml',
+        platformSwitchKey('deepLinks'),
+        'PlatformFacts.deepLinks of ios in apps/mobile/lib/app/app_profile.dart',
       );
     });
   });

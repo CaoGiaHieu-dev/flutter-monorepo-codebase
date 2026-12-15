@@ -83,9 +83,6 @@ void main() {
     await tester.runAsync(() async {
       runShellApp(
         profile: testProfile(
-          capabilities: declare(
-            provided: const {'routes', 'splash', 'tree_wrappers'},
-          ),
           sslPinning: const SslPinningPolicy({
             Flavor.dev: _pinned,
             Flavor.staging: _pinned,
@@ -134,7 +131,6 @@ void main() {
     await tester.runAsync(() async {
       runShellApp(
         profile: testProfile(
-          capabilities: declare(provided: const {'routes', 'splash'}),
           sslPinning: const SslPinningPolicy({
             Flavor.dev: _pinned,
             Flavor.staging: _pinned,

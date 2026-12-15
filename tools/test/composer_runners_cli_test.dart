@@ -5,14 +5,13 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../composer/src/runners.dart';
-import 'support/composer_fixture.dart';
 import 'support/fake_bin.dart';
 import 'support/tool_harness.dart';
 
 /// `dart tools/composer/composer.dart runners`, run as a process: what
 /// `composer_runners_test.dart` cannot see, because it builds each
 /// `RunnerApp` by hand — how the command reads the apps (the pubspec name,
-/// `app.org`, whether core_database is linked), its exit codes and its
+/// `--org`, whether platform_infra is linked), its exit codes and its
 /// arguments.
 ///
 /// `flutter` and `dart` are shell fakes on `PATH`; the download goes through
@@ -62,37 +61,27 @@ mkdir -p "$(dirname "$out")"
 echo '// worker' > "$out"
 ''';
 
-  /// The demo app declared for the web, with core_database linked through
-  /// core_common, and the resolved sqlite3 with its hash table.
-  TempWorkspace workspace({
-    String scaffold = '  web: { runner: scaffold }\n',
-  }) => TempWorkspace.create(
-    demoWorkspaceFiles(
-      manifest: demoManifest(
-        appBlock: 'app:\n  id: demo\n  name: Demo App\n  org: com.acme\n',
-        platforms:
-            'platforms:\n'
-            '  android: { runner: committed }\n'
-            '$scaffold',
-      ),
-      extra: {
-        'platform/foundation/common/pubspec.yaml':
-            'name: core_common\n'
-            'dependencies:\n'
-            '  core_database:\n'
-            '    path: ../../infra/database\n',
-        'platform/infra/database/pubspec.yaml': 'name: core_database\n',
-        kDriftWorkerSource: 'void main() {}\n',
-        '.dart_tool/package_config.json':
-            '{"configVersion": 2, "packages": [{"name": "sqlite3", '
-            '"rootUri": "../pub/sqlite3-9.9.9", "packageUri": "lib/"}]}',
-        'pub/sqlite3-9.9.9/pubspec.yaml': 'name: sqlite3\nversion: 9.9.9\n',
-        'pub/sqlite3-9.9.9/$kSqliteAssetHashes':
-            "const String? releaseTag = 'sqlite3-9.9.9';\n"
-            "const assetNameToSha256Hash = {'sqlite3.wasm': '${'a' * 64}'};\n",
-      },
-    ),
-  );
+  /// The demo app with a generated web runner (its .gitignore ignores
+  /// `/web/`), linking platform_infra, and the resolved sqlite3 with its hash
+  /// table.
+  TempWorkspace workspace({String generated = 'web'}) => TempWorkspace.create({
+    'pubspec.yaml': 'name: workspace\nworkspace:\n  - apps/demo\n',
+    'apps/demo/pubspec.yaml':
+        'name: demo_app\n'
+        'dependencies:\n'
+        '  platform_infra:\n'
+        '    path: ../../platform/infra\n',
+    'apps/demo/.gitignore': 'build/\n/$generated/\n',
+    'platform/infra/pubspec.yaml': 'name: platform_infra\n',
+    kDriftWorkerSource: 'void main() {}\n',
+    '.dart_tool/package_config.json':
+        '{"configVersion": 2, "packages": [{"name": "sqlite3", '
+        '"rootUri": "../pub/sqlite3-9.9.9", "packageUri": "lib/"}]}',
+    'pub/sqlite3-9.9.9/pubspec.yaml': 'name: sqlite3\nversion: 9.9.9\n',
+    'pub/sqlite3-9.9.9/$kSqliteAssetHashes':
+        "const String? releaseTag = 'sqlite3-9.9.9';\n"
+        "const assetNameToSha256Hash = {'sqlite3.wasm': '${'a' * 64}'};\n",
+  });
 
   Future<ToolRun> runners(
     TempWorkspace ws,
@@ -113,13 +102,13 @@ echo '// worker' > "$out"
   );
 
   test(
-    'generates the web runner with the pubspec name and app.org, and '
-    'adds the database assets of an app that links core_database',
+    'generates the web runner with the pubspec name and --org, and '
+    'adds the database assets of an app that links platform_infra',
     () async {
       final ws = workspace();
       final bin = FakeBin.create({'flutter': fakeFlutter, 'dart': fakeDart});
 
-      final result = await runners(ws, bin);
+      final result = await runners(ws, bin, ['--org', 'com.acme']);
 
       expect(result, exitsWith(0));
       final flutterCalls = bin.argsOf('flutter');
@@ -217,7 +206,7 @@ echo '// worker' > "$out"
     'a new Linux runner gets its plugin files from pub get in the app, so a '
     '--no-pub build finds them; --offline runs `flutter pub get --offline`',
     () async {
-      final ws = workspace(scaffold: '  linux: { runner: scaffold }\n');
+      final ws = workspace(generated: 'linux');
       final bin = FakeBin.create({'flutter': fakeFlutter, 'dart': fakeDart});
 
       final result = await runners(ws, bin);
@@ -256,7 +245,7 @@ echo '// worker' > "$out"
     'a pub get that failed is tried again by the next run, which is never '
     '`up to date` until the plugin files are there',
     () async {
-      final ws = workspace(scaffold: '  linux: { runner: scaffold }\n');
+      final ws = workspace(generated: 'linux');
       final bin = FakeBin.create({'flutter': fakeFlutter, 'dart': fakeDart});
       final fails = File(p.join(ws.root, '.pub_fails'))..createSync();
 
@@ -290,18 +279,21 @@ echo '// worker' > "$out"
     skip: skipWithoutPosixShell(),
   );
 
-  test('a committed runner is never written', () async {
+  test('a runner the .gitignore does not ignore is never written', () async {
     final ws = workspace();
     final bin = FakeBin.create({'flutter': fakeFlutter, 'dart': fakeDart});
 
-    final result = await runners(ws, bin, ['--platform', 'android']);
+    final result = await runners(ws, bin, [
+      '--app',
+      'demo',
+      '--platform',
+      'android',
+    ]);
 
     expect(result, exitsWith(1));
     expect(
       result.output,
-      contains(
-        'apps/demo/android/ is committed — composer never writes into it',
-      ),
+      contains('apps/demo/.gitignore does not ignore `/android/`'),
     );
     expect(bin.argsOf('flutter'), isEmpty);
   }, skip: skipWithoutPosixShell());

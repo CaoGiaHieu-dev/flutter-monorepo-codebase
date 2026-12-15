@@ -1,5 +1,4 @@
-/// A platform an app can run on — the closed vocabulary of
-/// `platforms:` in `apps/<id>/app_manifest.yaml`.
+/// A platform an app can run on — the keys of `AppProfile.platforms`.
 ///
 /// Spelled by name, never by `dart:io` or Flutter: the kernel is pure Dart.
 /// `resolveAppPlatform()` in `core_common` is the one place that maps the

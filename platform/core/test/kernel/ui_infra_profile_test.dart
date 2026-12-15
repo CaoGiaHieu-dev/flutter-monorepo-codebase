@@ -112,8 +112,7 @@ void main() {
     });
 
     test('an app that sets one is read back', () {
-      final profile = AppProfile(
-        facts: mobileFacts(),
+      final profile = mobileProfile(
         locale: const LocaleProfile(supported: ['vi'], fallback: 'vi'),
         theme: const ThemeProfile(
           mode: ThemeModeSetting.dark,

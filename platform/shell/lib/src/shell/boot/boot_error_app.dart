@@ -145,8 +145,7 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
               gap,
               if (detailed)
                 for (final problem in problems) ...[
-                  // Developer diagnostics: composed from the app's manifest
-                  // and profile, English by design — like a stack trace.
+                  // Developer diagnostics: composed from the app's profile, English by design — like a stack trace.
                   SelectableText(
                     '[${problem.code}] ${problem.description}\n'
                     'Action: ${problem.action}',

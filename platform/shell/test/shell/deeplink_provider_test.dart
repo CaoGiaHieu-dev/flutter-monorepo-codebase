@@ -116,7 +116,7 @@ void main() {
   });
 }
 
-/// K10 — `platforms.<p>.deep_links` reaches `DeeplinkProvider.initAppLink`.
+/// K10 — `PlatformFacts.deepLinks` reaches `DeeplinkProvider.initAppLink`.
 /// Left on (the default), it subscribes to the `app_links` stream as before;
 /// off, it logs one INFO line naming the manifest key and subscribes to
 /// nothing.
@@ -163,7 +163,6 @@ void _deepLinkSwitch() {
     });
 
     const off = PlatformFacts(
-      runner: RunnerKind.scaffold,
       splash: SplashMode.native,
       orientation: OrientationPolicy.free,
       deepLinks: false,
@@ -203,8 +202,8 @@ void _deepLinkSwitch() {
       expect(
         lines.single.message,
         allOf(
-          contains('platforms.android.deep_links'),
-          contains('apps/test_app/app_manifest.yaml'),
+          contains('PlatformFacts.deepLinks of android'),
+          contains('apps/test_app/lib/app/app_profile.dart'),
         ),
       );
       provider.dispose();

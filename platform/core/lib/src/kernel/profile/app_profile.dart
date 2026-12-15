@@ -1,27 +1,27 @@
 import '../flavor.dart';
-import 'app_facts.dart';
 import 'app_platform.dart';
 import 'display_profile.dart';
+import 'env_rule.dart';
 import 'locale_profile.dart';
 import 'network_profile.dart';
+import 'platform_facts.dart';
 import 'profile_problem.dart';
 import 'router_profile.dart';
+import 'ssl_pinning.dart';
 import 'theme_profile.dart';
 
-/// Everything an app tells the shell about itself.
-///
-/// [facts] is generated from the manifest; the app's own
-/// `lib/app/app_profile.dart` wraps it in a `const AppProfile`, and
-/// `runShellApp` registers it (`registerAppProfile`) before dependency
-/// injection starts, so anything built during DI can read it.
-///
-/// The split: [facts] say what the app *is* and where it runs (generated from
-/// the manifest, which tools read before any code compiles); the sections
-/// beside it say how the shell *behaves* (typed const Dart, defaults equal to
-/// the template's own behaviour). An app that sets no section is the template.
+/// Everything an app tells the shell about itself: one `const` in the app's
+/// `lib/app/app_profile.dart`, handed to `runShellApp`. Type `AppProfile(`
+/// and the IDE lists every field; each section's own fields document their
+/// defaults. An app that sets no section behaves as the template.
 final class AppProfile {
   const AppProfile({
-    required this.facts,
+    required this.id,
+    required this.name,
+    required this.flavors,
+    required this.platforms,
+    required this.sslPinning,
+    this.env = const <EnvRule>[],
     this.display = const DisplayProfile(),
     this.router = const RouterProfile(),
     this.locale = const LocaleProfile(),
@@ -29,8 +29,24 @@ final class AppProfile {
     this.network = const NetworkProfile(),
   });
 
-  /// What the app is and where it runs. Generated from the manifest.
-  final AppFacts facts;
+  /// The app's folder under `apps/` (`mobile`, `admin`).
+  final String id;
+
+  /// The display name; the `APP_NAME` define overrides it per flavor.
+  final String name;
+
+  /// The flavors the app is built for.
+  final Set<Flavor> flavors;
+
+  /// The platforms the app runs on, each with what it enables. A platform
+  /// missing here stops the boot (`P01`).
+  final Map<AppPlatform, PlatformFacts> platforms;
+
+  /// The certificate pinning decision of each flavor.
+  final SslPinningPolicy sslPinning;
+
+  /// The `--dart-define` keys the app reads, and where each is required.
+  final List<EnvRule> env;
 
   /// The design artboard, scale policy and OS font-size cap.
   final DisplayProfile display;
@@ -48,10 +64,13 @@ final class AppProfile {
   /// client.
   final NetworkProfile network;
 
+  /// What [platform] enables for this app, or `null` when it is not declared.
+  PlatformFacts? platformFor(AppPlatform platform) => platforms[platform];
+
   /// The problems with starting this app on [platform] in [flavor] — pure and
   /// pre-DI, so the shell can stop before any dependency is built.
   ///
-  /// - `P01` — [platform] is not declared in the manifest;
+  /// - `P01` — [platform] is not declared in [platforms];
   /// - `P02` — [flavor] is not declared;
   /// - `P03` — a required environment key is empty in [flavor] (skipped when
   ///   [checkEnv] is false, as a test that boots without `--dart-define`s);
@@ -69,43 +88,41 @@ final class AppProfile {
     bool checkEnv = true,
     bool hasWindowHook = false,
   }) {
-    final id = facts.id;
-    final manifest = 'apps/$id/app_manifest.yaml';
-    final sync = 'dart tools/composer/composer.dart sync --app $id';
+    final file = 'apps/$id/lib/app/app_profile.dart';
     final problems = <ProfileProblem>[];
 
-    final platformFacts = facts.platformFor(platform);
+    final platformFacts = platformFor(platform);
     if (platformFacts == null) {
       problems.add(
         ProfileProblem(
           code: 'P01',
           description:
               'Boot stopped: `$id` is running on ${platform.name}, which its '
-              'manifest does not declare (declared: '
-              '${_names(facts.platforms.keys)}).',
+              'profile does not declare (declared: '
+              '${_names(platforms.keys)}).',
           action:
-              'Add `${platform.name}: { runner: scaffold }` under '
-              '`platforms:` in $manifest, run `$sync` and '
-              '`dart tools/composer/composer.dart runners --app $id`; or run '
-              'on a declared platform; or pass '
+              'Add `AppPlatform.${platform.name}: PlatformFacts()` to '
+              '`platforms:` in $file (a runner it lacks: `dart '
+              'tools/composer/composer.dart runners --app $id`); '
+              'or run on a declared platform; or pass '
               '--dart-define=ALLOW_UNDECLARED_PLATFORM=true for a quick '
               'look.',
         ),
       );
     }
 
-    final flavorDeclared = facts.flavors.contains(flavor);
+    final flavorDeclared = flavors.contains(flavor);
     if (!flavorDeclared) {
       problems.add(
         ProfileProblem(
           code: 'P02',
           description:
               'Boot stopped: `$id` is built as flavor `${flavor.name}`, which '
-              'its manifest does not declare (declared: '
-              '${_names(facts.flavors)}).',
+              'its profile does not declare (declared: '
+              '${_names(flavors)}).',
           action:
-              'Add `${flavor.name}:` under `flavors:` in $manifest and run '
-              '`$sync`; or build a declared flavor with `--flavor <name>` '
+              'Add `Flavor.${flavor.name}` to `flavors:` in $file; or build '
+              'a declared flavor with `--flavor <name>` '
               '(on the web or a generated runner, which have no '
               '`--flavor`: `--dart-define=APP_FLAVOR=<name>`).',
         ),
@@ -113,15 +130,15 @@ final class AppProfile {
     }
 
     if (flavorDeclared && checkEnv) {
-      for (final rule in facts.env) {
+      for (final rule in env) {
         if (rule.requiredIn.contains(flavor) && rule.value.isEmpty) {
           problems.add(
             ProfileProblem(
               code: 'P03',
               description:
                   'Boot stopped: `${rule.key}` is required in flavor '
-                  '`${flavor.name}` (env.${rule.key}.required_in in '
-                  '$manifest) but this build defines it empty.',
+                  '`${flavor.name}` (its `EnvRule` in $file) but this build '
+                  'defines it empty.',
               action:
                   'Define it: add `${rule.key}=<value>` to the env file passed '
                   'with --dart-define-from-file, or pass '
@@ -135,19 +152,18 @@ final class AppProfile {
     if (platformFacts != null) {
       if (flavorDeclared &&
           platform.canPinTls &&
-          facts.sslPinning.decisionFor(flavor) == null) {
+          sslPinning.decisionFor(flavor) == null) {
         problems.add(
           ProfileProblem(
             code: 'P04',
             description:
                 'Boot stopped: flavor `${flavor.name}` has no SSL pinning '
-                'decision in $manifest, and ${platform.name} can pin TLS '
+                'decision in $file, and ${platform.name} can pin TLS '
                 'certificates.',
             action:
-                'Decide it under `flavors.${flavor.name}.ssl_pinning` in '
-                '$manifest — `pins: ["<leaf spki sha256 base64>", '
-                '"<backup spki sha256 base64>"]` or `disabled: "<reason>"` — '
-                'and run `$sync`.',
+                'Decide it in `sslPinning:` in $file — '
+                '`Flavor.${flavor.name}: SslPinning.pinned([...])` or '
+                '`SslPinning.disabled(\'<reason>\')`.',
           ),
         );
       }
@@ -158,12 +174,11 @@ final class AppProfile {
             code: 'P05',
             description:
                 'Boot stopped: ${platform.name} declares a `window` in '
-                '$manifest, but the app has no window hook to apply it.',
+                '$file, but the app has no window hook to apply it.',
             action:
                 'Pass a window hook in `ShellHooks` (the shell hands it the '
                 'declared sizes and brings no window plugin), or remove '
-                '`window:` from `platforms.${platform.name}` in $manifest and '
-                'run `$sync`.',
+                'its `window:` in $file.',
           ),
         );
       }

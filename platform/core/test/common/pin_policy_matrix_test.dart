@@ -53,19 +53,17 @@ void main() {
   });
 
   AppProfile profileWith(SslPinning? decision) => AppProfile(
-    facts: AppFacts(
-      id: 'matrix',
-      name: 'Matrix',
-      flavors: Flavor.values.toSet(),
-      platforms: {
-        for (final platform in AppPlatform.values)
-          platform: const PlatformFacts.today(),
-      },
-      sslPinning: SslPinningPolicy({
-        if (decision != null)
-          for (final flavor in Flavor.values) flavor: decision,
-      }),
-    ),
+    id: 'matrix',
+    name: 'Matrix',
+    flavors: Flavor.values.toSet(),
+    platforms: {
+      for (final platform in AppPlatform.values)
+        platform: const PlatformFacts.today(),
+    },
+    sslPinning: SslPinningPolicy({
+      if (decision != null)
+        for (final flavor in Flavor.values) flavor: decision,
+    }),
   );
 
   void boot(SslPinning? decision, AppPlatform platform, Flavor flavor) {
@@ -139,7 +137,7 @@ void main() {
               expect(logsAt(warning, 'flavor ${flavor.name}'), isTrue);
             });
           } else {
-            test('$label: no decision is an ERROR naming the manifest key', () {
+            test('$label: no decision is an ERROR naming the profile', () {
               boot(entry.value, platform, flavor);
 
               expect(installedPinning(), isFalse);
@@ -149,7 +147,7 @@ void main() {
                 reason: 'no decision installs nothing: TLS stays on',
               );
               expect(
-                logsAt(error, 'flavors.${flavor.name}.ssl_pinning'),
+                logsAt(error, 'app_profile.dart (sslPinning)'),
                 isTrue,
               );
             });
@@ -170,18 +168,16 @@ void main() {
       'nothing', () {
     AppInitializer.initBeforeRunApp(
       profile: AppProfile(
-        facts: AppFacts(
-          id: 'matrix',
-          name: 'Matrix',
-          flavors: Flavor.values.toSet(),
-          platforms: {
-            AppPlatform.android: const PlatformFacts.today(),
-          },
-          sslPinning: const SslPinningPolicy({
-            Flavor.dev: disabled,
-            Flavor.prod: pinned,
-          }),
-        ),
+        id: 'matrix',
+        name: 'Matrix',
+        flavors: Flavor.values.toSet(),
+        platforms: {
+          AppPlatform.android: const PlatformFacts.today(),
+        },
+        sslPinning: const SslPinningPolicy({
+          Flavor.dev: disabled,
+          Flavor.prod: pinned,
+        }),
       ),
       platform: AppPlatform.android,
       flavor: Flavor.dev,

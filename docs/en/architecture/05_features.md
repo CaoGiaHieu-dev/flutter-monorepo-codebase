@@ -1,210 +1,47 @@
-# Feature Layer
+# Feature layer
 
-**What this answers:** how a screen-owning package is organised, what it is allowed to depend on, and how features stay isolated from one another while still composing into one app.
-
-**After reading you can:** place any new file in the right directory of a feature package, choose between `@injectable` and `@lazySingleton` for a controller, and recognise the boundary violations this layer is designed to prevent.
+The feature layer is what the user sees: pages, the controllers behind them, routes and translations. It lives in `modules/<id>/lib/src/feature/`. Examples: `modules/auth/lib/src/feature/` (Provider) and `modules/home/lib/src/feature/` (BLoC).
 
 ---
 
-## 1. One feature = one bounded UI concern
+## 1. What goes here
 
-A feature package owns **one** product surface. Home and Settings are separate packages even though both are dashboard tabs, because they answer to different concerns and change for different reasons.
+| Folder | Holds |
+|:--|:--|
+| `pages/` | one widget per screen (`login_page.dart`) |
+| `widgets/` | widgets used only by this module |
+| `provider/` or `bloc/` | the screen controllers |
+| `routing/` | typed routes, and the classes that register them with the shell |
+| `utils/` | route paths (`*_path.dart`) and other public constants (RULE-09) |
+| `extensions/`, `localization/` | the `context.l10n<Name>` getter and the `IFeatureLocalization` delegate |
+| `handlers/` | implementations of the module's action handlers |
+| `di/` | `@module` classes, when an interface needs binding by hand |
 
-The practical test: *if this screen were cut from the product, would the package disappear with it?* If not, it is two features.
+The module's translations live at its root: `l10n.yaml` and `assets/language/{en,vi}.arb` (RULE-34, RULE-35).
 
-### Allowed dependencies
-
-| May depend on | Why |
-|:---|:---|
-| `domain_<own>`, `domain_core` | Its own module's use cases, entities and repository interfaces — never another module's domain |
-| `<id>_api` | The navigator and action-handler contracts another module offers to features — its own and other modules' (`auth_api`, `home_api`) |
-| `core_di` | Product-neutral contracts: routing, session, locations, localization, streams |
-| `core_common` | Constants, `ErrorHandler`, helpers, `getIt` helpers — and a re-export of `AppFailure` from `domain_core` |
-| `core_base_ui` | Design tokens, theme, `ThemeProvider` / `LanguageProvider` |
-| `provider_state_management` **or** `bloc_state_management` | Whichever state approach the feature uses |
-| `core_ui_kit` | Reusable widgets (a **core** package, not a feature) |
-| `core_responsive` | `context.w/h/sp/r` — required by any file that sizes a widget (RULE-30); `context.adaptive`, `AdaptiveLayout` and the other adaptive widgets for a screen whose layout changes with the window |
-
-### Forbidden
-
-> [!CAUTION]
-> - **Never import `data_*`.** A feature talks to Domain interfaces; the app shell binds the implementations.
-> - **Never import another feature package.** There is no exception — shared widgets come from `core_ui_kit`, which lives in core. A cross-feature need goes through the owning module's `<id>_api` or a product-neutral contract in `core_di` — see [cross-feature communication](../guides/10_cross_feature.md) (RULE-04).
-> - **Never edit `platform/shell/app_shell/lib/src/navigation/app_router.dart`** to add your routes, and never edit `app_material_wrapper.dart` to add a localization delegate. Both are assembled from DI contributions (RULE-20, RULE-34).
-
-The pubspec enforces most of this: `feature_dashboard`'s only workspace dependencies are `core_di` and `core_responsive`, so it *physically cannot* import another feature. `arch_check` R3 holds the rest.
+A feature imports its own domain, its own `src/api/`, the platform packages, and another module's public `lib/<id>.dart`. It never imports its own `src/data/` (RULE-04): it calls use cases, and DI supplies the repository behind them.
 
 ---
 
-## 2. Package layout
+## 2. How a feature plugs into the shell
 
-```
-modules/<name>/feature/
-├── assets/
-│   └── language/            # en.arb, vi.arb
-├── l10n.yaml                # gen-l10n config
-├── lib/
-│   ├── feature_<name>.dart  # the package's one barrel, generated
-│   ├── di/
-│   │   └── module.dart      # @InjectableInit.microPackage()
-│   └── src/
-│       ├── pages/           # *_page.dart — full screens
-│       ├── widgets/         # *_widget.dart, *_card.dart — sub-widgets
-│       ├── provider/  OR  bloc/
-│       ├── routing/         # route modules, nav destination, NavigatorImpl, locations
-│       ├── localization/    # <name>_localization_impl.dart — IFeatureLocalization
-│       ├── utils/           # <name>_path.dart + package constants
-│       ├── extensions/      # l10n extension
-│       ├── handlers/        # optional — I*ActionHandler implementations
-│       ├── session/         # optional — the session owner's ISessionStatusStream
-│       ├── app/             # optional — IAppTreeWrapper / IAppSplashScreen
-│       └── gen/language/    # generated by gen-l10n, git-ignored — do not edit
-└── pubspec.yaml
-```
+The shell never imports a module (RULE-05). A feature contributes by registering an implementation of a `platform_core` contract; the shell collects them with `getItOrNull` / `getAllOrEmpty`.
 
-> [!IMPORTANT]
-> **Route path constants live in `src/utils/`, not `src/routing/`.**
->
-> Every package keeps its constants in its own `utils/` directory, and route paths are constants. `feature_auth` holds `src/utils/auth_path.dart`; `feature_home` holds `src/utils/home_path.dart`. The route *modules* stay in `src/routing/` and import the path from `../utils/`.
+| To add… | Register | Example |
+|:--|:--|:--|
+| a stack route | `IFeatureRouteModule` | `modules/auth/lib/src/feature/routing/auth_feature_route_module.dart` |
+| a navigation tab | `INavDestinationModule` (unique `order`) | `modules/home/lib/src/feature/routing/home_nav_destination.dart` |
+| the first-launch screen | `IAppEntryLocation` | `modules/onboarding/lib/src/feature/routing/onboarding_route_module.dart` |
+| where a signed-in user lands | `IPostSignInLocation` | `modules/home/lib/src/feature/routing/home_post_sign_in_location.dart` |
+| the dashboard chrome around tabs | `IDashboardRouteModule` | `modules/dashboard/lib/src/feature/routing/dashboard_route_module_impl.dart` |
+| a widget above `MaterialApp`'s child | `IAppTreeWrapper` | `modules/auth/lib/src/feature/app/auth_tree_wrapper.dart` |
+| the module's translations | `IFeatureLocalization` | `modules/auth/lib/src/feature/localization/auth_localization_impl.dart` |
+| the Dart splash | `IAppSplashScreen` | `modules/splash/lib/src/feature/app/splash_screen_impl.dart` |
+
+What the shell does with each, and without each: [06_app_shell.md](06_app_shell.md#4-optional-contracts-the-shell-resolves).
 
 ```dart
-// modules/auth/feature/lib/src/utils/auth_path.dart
-class AuthPath {
-  AuthPath._();
-  static const String LOGIN = '/auth/login';
-}
-```
-
----
-
-## 3. The feature packages in this template
-
-| Package | Concern | State management | Registers |
-|:---|:---|:---|:---|
-| `feature_onboarding` | First-run intro | none | `IFeatureRouteModule`, `IAppEntryLocation` |
-| `feature_auth` | Login (one screen) | **Provider** | `IFeatureRouteModule`, `ISignInLocation`, `ISessionStatusStream`, `ISessionState`, `ISessionRefreshListenable`, `IAppTreeWrapper` (`core_di`); `AuthNavigator`, `IAuthActionHandler` (its own `auth_api`) |
-| `feature_dashboard` | Navigation shell chrome (bottom bar / rail) | none | `IDashboardRouteModule` |
-| `feature_home` | Home tab | **BLoC** | `INavDestinationModule` (order 0), `IPostSignInLocation` (`core_di`); `HomeNavigator` (its own `home_api`) |
-| `feature_settings` | Settings tab | none (uses global providers) | `INavDestinationModule` (order 1) |
-| `feature_splash` | Splash screen | none | `IAppSplashScreen` — **not a route**; shown by `MainScope` |
-
-Every one with user-facing strings also registers its `IFeatureLocalization` — all but `feature_dashboard` and `feature_splash`, which have none. `ISessionGateway` is registered by `data_auth`, not by the feature. `feature_onboarding` imports `auth_api` and `home_api`, `feature_settings` imports `auth_api` — the only cross-module edges, each to an API package, never to another feature.
-
-`feature_auth` and `feature_home` are deliberately built on **different** state approaches so the template demonstrates both. See [state management](../guides/03_state_management.md) — and read the honest comparison there before choosing, because the two branches are not equally equipped.
-
-> [!NOTE]
-> `feature_splash` has no `routing/` directory. The splash screen is shown by `MainScope` before `GoRouter` exists, so it is not a route at all. See [app shell](06_app_shell.md).
-
----
-
-## 4. `feature_dashboard` is chrome only
-
-The dashboard owns the `Scaffold` and the navigation chrome — a `BottomNavigationBar` on a `compact` window, a `NavigationRail` from `medium` up, extended from `large` up — nothing else. It builds them from the `destinations` list the shell's router hands to `IDashboardRouteModule.builder`:
-
-```dart
-// modules/dashboard/feature/lib/src/routing/dashboard_route_module_impl.dart
-@Singleton(as: IDashboardRouteModule)
-class DashboardRouteModuleImpl implements IDashboardRouteModule {
-  @override
-  Widget builder(
-    BuildContext context,
-    GoRouterState state,
-    StatefulNavigationShell navigationShell,
-    List<INavDestinationModule> destinations,
-  ) {
-    return DashboardPage(
-      navigationShell: navigationShell,
-      destinations: destinations,
-    );
-  }
-}
-```
-
-```dart
-// modules/dashboard/feature/lib/src/pages/dashboard_page.dart
-@override
-Widget build(BuildContext context) {
-  // A bar or rail needs at least two destinations.
-  if (destinations.length < 2) return Scaffold(body: navigationShell);
-
-  final items = [for (final tab in destinations) tab.destination(context)];
-  final selected = navigationShell.currentIndex;
-  final sizeClass = context.windowSizeClass;
-
-  if (sizeClass.isSmallerThan(WindowSizeClass.medium)) {
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selected,
-        onTap: _onSelect,
-        // `shifting` (Flutter's default from the fourth tab) hides the
-        // labels of unselected tabs.
-        type: BottomNavigationBarType.fixed,
-        showUnselectedLabels: true,
-        items: [
-          for (final d in items)
-            BottomNavigationBarItem(
-              icon: Icon(d.icon),
-              activeIcon: Icon(d.selectedIcon ?? d.icon),
-              label: d.label,
-            ),
-        ],
-      ),
-    );
-  }
-
-  // The rail costs width a wide window has to spare, not height it has not.
-  final extended = sizeClass.isAtLeast(WindowSizeClass.large);
-  return Scaffold(
-    body: SafeArea(
-      top: false,
-      bottom: false,
-      child: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: selected,
-            onDestinationSelected: _onSelect,
-            extended: extended,
-            labelType: extended
-                ? NavigationRailLabelType.none
-                : NavigationRailLabelType.all,
-            destinations: [
-              for (final d in items)
-                NavigationRailDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.selectedIcon ?? d.icon),
-                  label: Text(d.label),
-                ),
-            ],
-          ),
-          Expanded(child: navigationShell),
-        ],
-      ),
-    ),
-  );
-}
-```
-
-Among workspace packages `feature_dashboard` depends on just `core_di` and `core_responsive` — it physically **cannot** import another feature. Because the tabs come from DI, deleting `feature_home` removes the Home tab and the app still starts. With fewer than two tabs there is no bar or rail at all; an app that composes two or more tabs must compose the dashboard too, or only the first tab is reachable (`checkAppContract` `C12`, RULE-24).
-
-The chrome is chosen by **window size class**, not by device — a tablet in either orientation, an iPad in Split View and a desktop window each get the chrome their window has room for. (Under the default `phones_portrait` orientation policy a phone-sized display is locked to portrait at launch by `AppInitializer`, so it always shows the bottom bar; with the policy `free` a phone in landscape gets the rail by the same rule.) It is the template's reference for adaptive layout; the widgets and rules are in [design system §7](../guides/11_design_system.md#7-lay-out-for-tablets-foldables-and-split-screen).
-
-### The dashboard must not
-
-- Import `feature_home` / `feature_settings`, or embed their pages
-- Own `HomePage` / `SettingsPage`, or any business BLoC for a tab
-- Hardcode a destination list instead of rendering the `destinations` the builder receives — the shell's router collects `INavDestinationModule` once, sorted by `order`, so the chrome and the branches cannot disagree
-- Register `INavDestinationModule` itself to fake a tab
-
-### Contributing a tab
-
-A feature registers one implementation and gets a branch plus a nav item:
-
-```dart
-// modules/home/feature/lib/src/routing/home_nav_destination.dart
-/// SAMPLE: a module contributing one primary navigation destination. It
-/// describes the destination ([NavDestination]) instead of building a widget,
-/// so the dashboard can render it as a bottom bar or a rail.
+// modules/home/lib/src/feature/routing/home_nav_destination.dart
 @LazySingleton(as: INavDestinationModule)
 class HomeNavDestination extends INavDestinationModule {
   @override
@@ -225,49 +62,21 @@ class HomeNavDestination extends INavDestinationModule {
 }
 ```
 
-`order` is the ascending sort key and must be unique per tab. Tapping the tab the user is already on returns that branch to its first page (`navigationShell.goBranch(index, initialLocation: …)` in the dashboard).
-
-Use `INavDestinationModule` **only** for primary bottom-nav destinations that need their own `StatefulShellBranch`. A screen pushed on top of a tab is an ordinary route inside that branch.
-
 ---
 
-## 5. Shared widgets live in core, not here
+## 3. Controllers are created at the route
 
-The reusable widget library is **`core_ui_kit`** at `platform/ui/ui_kit` — a core package, not a feature. It sits outside `modules/*/feature/` so that everything under that directory is a genuinely removable product surface. Its structure, dependency direction and the UI-agnostic authoring rule are documented in [the core layer](02_core.md).
-
-What matters on the feature side is the **caller's** obligation:
+A screen controller (a `BaseProvider` or a `BaseBloc`) is an `@injectable` factory, never a singleton (RULE-10). The route creates it, so it lives exactly as long as the screen; the page does not wrap it again (RULE-21):
 
 ```dart
-// the widget takes sizes as already scaled; the caller scales them
-CustomButton.rectangle(minWidth: context.w(120), height: context.h(44), child: …)
-```
-
-`core_ui_kit` widgets never re-scale a value passed in — they use it as received, and scale only their own default constants through `core_responsive`. Scaling a parameter again inside the widget would double-scale it, so scaling a value you pass is always done here, at the call site (RULE-30, RULE-31). There is no `num` extension — `120.w` does not compile, only `context.w(120)` does.
-
-## 6. UI controller lifecycle
-
-| Scope | Annotation | Use for |
-|:---|:---|:---|
-| **Screen-scoped** | `@injectable` (factory) | ViewModels / BLoCs tied to one screen |
-| **App-global** | `@lazySingleton` | `AuthProvider`, `ThemeProvider`, `LanguageProvider`, `DeeplinkProvider` |
-
-> [!CAUTION]
-> **Never register a screen-scoped controller as a singleton.** GetIt would hold the instance forever, so state leaks between visits to the screen and the object is never disposed.
-
-### Route-level instantiation
-
-Controllers are created in the route's `build`, not inside the page:
-
-```dart
-// modules/home/feature/lib/src/routing/home_route_module.dart
+// modules/home/lib/src/feature/routing/home_route_module.dart
+@TypedGoRoute<HomeRoute>(path: HomePath.HOME)
 class HomeRoute extends GoRouteDataCustom with $HomeRoute {
   const HomeRoute();
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
     return BlocProvider(
-      // Auth is optional: an app composed without `feature_auth` registers
-      // no ISessionStatusStream, and Home then shows the signed-out state.
       create: (_) => getIt<HomeProfileBloc>(
         param1: getItOrNull<ISessionStatusStream>(),
       ),
@@ -277,173 +86,50 @@ class HomeRoute extends GoRouteDataCustom with $HomeRoute {
 }
 ```
 
-> [!CAUTION]
-> **Do not wrap again inside the page.** If the route already provides the controller, a second `BlocProvider` / `ChangeNotifierProvider` in `HomePage.build` creates a *different* instance. The page then renders one object while events go to another — state appears frozen, and neither instance is disposed properly.
+`ISessionStatusStream` is optional here: in an app without `auth` it is `null` and home shows the signed-out state. Routes extend `GoRouteDataCustom`, which reports screen views to `IAnalytics` when one is registered. Provider or BLoC: [`../guides/03_state_management.md`](../guides/03_state_management.md). Routes: [`../guides/04_routing.md`](../guides/04_routing.md).
 
-A global controller needs no wrapper at all. `AuthProvider` is `@lazySingleton`, so `LoginRoute` builds `const LoginPage()` directly and the page reads it with `context.read<AuthProvider>()` and a `Selector`:
-
-```dart
-@TypedGoRoute<LoginRoute>(path: AuthPath.LOGIN)
-class LoginRoute extends GoRouteDataCustom with $LoginRoute {
-  const LoginRoute();
-
-  static final $parentNavigatorKey = NavigatorKeys.appKey;
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) => const LoginPage();
-}
-```
-
-### Which `ViewState`?
-
-Both state packages export a state union, and they are **not interchangeable**:
-
-| | `provider_state_management` | `bloc_state_management` |
-|:---|:---|:---|
-| Type | `ViewState` (inside `ViewStateModel<T>`) | `BlocViewState<T>` |
-| Generic | no | yes |
-| Variants | 5 (includes `loadingMore`) | 4 |
-| Error | `error({ErrorState? error})` — nullable | `error(AppFailure error)` — required |
-
-The BLoC type is named `BlocViewState<T>` rather than `ViewState` so that a file importing both barrels does not meet two different types under one name:
-
-```dart
-@injectable
-class HomeProfileBloc
-    extends BaseBloc<HomeProfileEvent, BlocViewState<SessionPrincipal?>> {
-  HomeProfileBloc(@factoryParam this._sessionStatusStream)
-    : super(const BlocViewState.initial()) { … }
-```
+`AuthProvider` is an app-wide controller, not a screen controller: it is a `@lazySingleton` because it *is* the session (`ISessionState`) for the whole app (RULE-10 lists these exceptions).
 
 ---
 
-## 7. Naming
+## 4. Using another module
 
-File and class suffixes for pages, widgets, controllers, navigators, handlers, localization and routes, each with a real example in the tree: [naming](../reference/02_naming.md).
-
-Dialogs and bottom sheets are **always** their own widget class — never an inline closure inside `showDialog(builder: …)` (RULE-36). All user-facing text is translated through the feature's ARB and `IFeatureLocalization`, and ARB keys are `lowerCamelCase` (RULE-34, RULE-35). See [localization and theming](../guides/09_localization_theming.md).
-
----
-
-## 8. Creating a feature
-
-```bash
-# type=1 (feature), name, prefix (type 5 only — pass ""), SM: 1=Provider 2=BLoC 3=none, route: 1=stack 2=tab 3=none
-dart tools/module_generator/generate.dart 1 profile "" 1 1
-```
-
-The generator creates the package, adds it to every `app_manifest.yaml` and runs `composer sync`, which regenerates the root `workspace:` list and each app's `pubspec.yaml` and `injection.dart`. After you add files by hand:
-
-```bash
-dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/profile/feature/lib
-```
-
-Checklist (each line cites the registry row that states it):
-
-- [ ] `resolution: workspace` in the pubspec; no `data_*`, no other feature and no other module's domain in dependencies (RULE-04)
-- [ ] Routes registered via `IFeatureRouteModule` or `INavDestinationModule` — `app_router.dart` untouched (RULE-20)
-- [ ] Localization registered via `IFeatureLocalization` — `app_material_wrapper.dart` untouched; ARB keys `lowerCamelCase` (RULE-34, RULE-35)
-- [ ] Screen controllers `@injectable`, created at the route, not re-wrapped in the page (RULE-10, RULE-21)
-- [ ] Path constants in `src/utils/<name>_path.dart` (RULE-09)
-- [ ] Navigation into another module through that module's navigator in its `<id>_api`, resolved with `getItOrNull`, `BuildContext` passed from the caller (RULE-22, RULE-23)
-- [ ] All sizing through `context.w/h/sp/r` (RULE-30)
-- [ ] A layout that changes with the window chooses by window size class (`context.adaptive`, `AdaptiveLayout`) — never by device or platform (RULE-32)
-- [ ] Dialogs and bottom sheets are their own widget classes (RULE-36)
-- [ ] Feature-specific assets inside the feature package, not in `core_base_ui` (RULE-37)
-
----
-
-## 9. Cross-feature communication — why it is shaped this way
-
-Features never import each other. The how-to — which of the six models to pick and how to wire it — is [`../guides/10_cross_feature.md`](../guides/10_cross_feature.md). This section explains the shape.
-
-Registry: RULE-04, RULE-08, RULE-12, RULE-22, RULE-25, RULE-54.
-
-```
-feature_a  ──✗──>  feature_b        forbidden, always
-feature_a  ──✓──>  b_api            module B's contracts for other features live here
-feature_b  ──✓──>  b_api            B implements them and registers against them
-anyone     ──✓──>  core_di          product-neutral contracts (session, locations, routing)
-```
-
-A contract lives in one of two neutral places. **Module B's API package** (`modules/<b>/api`,
-`b_api`) holds what exists so *other features can reach B* — its navigator, its action
-handlers, a widget builder (`auth_api`, `home_api` in the samples); it depends on the
-foundation and Flutter only, and B's feature implements it. **`core_di`**, the DI Hub, holds
-only what is product-neutral — what the platform itself needs, named for that need (the
-session, the sign-in / post-sign-in locations, routing), never for the module that provides it.
-Either way both sides depend on the contract, neither on the other. That is what makes a
-feature removable; `arch_check` R3 holds the API rules.
-
-### Cross-module navigation goes through the target's navigator
-
-A feature that sends the user into another module's screen calls that module's navigator (RULE-22): the contract lives in the target's `<id>_api`, the implementation in the target's feature, and the caller resolves it optionally and passes its own `BuildContext` (RULE-23):
+A module exposes to other modules only what it puts under `lib/src/api/` and exports from `lib/<id>.dart`:
 
 ```dart
-// modules/onboarding/feature/lib/src/pages/onboarding_page.dart
-onPressed: () {
-  final auth = getItOrNull<AuthNavigator>();
-  if (auth != null) {
-    auth.toLogin(context);
-  } else {
-    getItOrNull<HomeNavigator>()?.toHome(context);
-  }
-},
+// modules/auth/lib/auth.dart
+export 'src/api/actions/i_auth_action_handler.dart';
+export 'src/api/navigators/auth_navigator.dart';
 ```
 
-The app shell names no module: it sends a signed-out user to `ISignInLocation` and a signed-in one to `IPostSignInLocation` ([app shell § 6](06_app_shell.md)). The how-to is [routing § 6](../guides/04_routing.md#6-let-other-features-navigate-to-your-screen).
+The API holds interfaces only — navigators (RULE-22) and action handlers (RULE-25). The owning module implements them in its feature. A consumer depends on the module in its `pubspec.yaml`, imports `package:auth/auth.dart` from its feature, and resolves the contract with `getItOrNull`, because an app may compose the consumer without the owner (RULE-12):
 
-### Why `SessionPrincipal` and not `UserEntity`
+```dart
+// modules/settings/lib/src/feature/pages/settings_page.dart
+final authActions = getItOrNull<IAuthActionHandler>();
+```
 
-A `core_di` contract may not name a type from a
-`domain_*` package (RULE-08): the import would make every consumer depend on
-`domain_auth` at compile time, which `getItOrNull` cannot soften. So `core_di` owns a small value
-type,
-[`SessionPrincipal`](../../../platform/foundation/contracts/lib/src/session/session_principal.dart), and the auth
-feature narrows its entity to it at the boundary (`AuthStatusStreamImpl.updateAuthStatus`). The contract is
-deliberately smaller than the entity — a consumer that only asks *who is signed in* never sees the
-rest.
+Today `settings` uses `auth`, and `onboarding` uses `auth` and `home`. Anything a module does not export stays private, and `arch_check` R3 fails an import of another module's `src/`. Guide: [`../guides/10_cross_feature.md`](../guides/10_cross_feature.md).
 
-### Why `currentUser` exists alongside the stream
+---
 
-`sessionStatusStream` is a *broadcast* stream: it
-does not replay its last value to new listeners. A consumer subscribing after login would sit blind
-until the next change, so it reads `currentUser` for the state at subscription time.
+## 5. The dashboard is chrome only
 
-### Why the stream is registered twice
+`modules/dashboard` draws the navigation around the tabs: a bottom bar on a compact window, a side rail from medium up. It does not know which tabs exist; it receives the registered `INavDestinationModule`s, sorted by `order`. It must not own a tab's page, state or route. Without a dashboard the tabs still render, without chrome.
 
-The concrete class is registered so `feature_auth` can inject
-`AuthStatusStreamImpl` directly and call the writer method `updateAuthStatus` — no `getIt` lookup,
-no `as` cast. The `@module` binding then exposes the *same instance* under the read-only interface
-for everyone else. Owner writes, consumers read.
+---
 
-### Why theme and locale bypass Domain
+## 6. UI rules in short
 
-A use case would have to accept and return `ThemeMode`, which is a
-`package:flutter/material.dart` type. The domain layer is pure Dart and **cannot import Flutter**,
-so routing theme through it is impossible by construction — not a shortcut, a hard constraint.
-
-The implementation lives in the app shell (`platform/shell/adapters/lib/src/theme_storage_impl.dart`) because that is
-where `core_base_ui`'s provider and `core_storage`'s mechanism meet without creating a cycle.
-
-### Anti-patterns
-
-| Don't | Why | Instead |
-| :-- | :-- | :-- |
-| `import 'package:feature_b/...'` from feature A | Hard couples two features; neither is removable | A contract in `b_api` (or a product-neutral one in `core_di`) |
-| A module-specific contract (`AuthNavigator`) in `core_di` | The platform then names a product module, and keeps a dead contract when it is removed | The owning module's `<id>_api` |
-| Expose a `Bloc` or `ChangeNotifier` across features | Forces the other feature to adopt your state library | Model 3 — neutral stream |
-| `getIt<FeatureOwnedType>()` | Throws when that feature is gone | `getItOrNull<T>()` + fallback |
-| Action Handler for navigation | Wrong tool; loses type-safe routes | Navigator interface |
-| Put shared business logic in `core_ui_kit` | It is a UI package | A domain UseCase |
-| A `core_di` contract naming a `domain_*` entity | Every consumer then depends on that domain package; contradicts RULE-08 | A contract-owned value type (`SessionPrincipal`) |
+- Sizes through `context.w/h/sp/r` (RULE-30).
+- Every user-facing string from the module's ARB (RULE-34).
+- A dialog or bottom sheet is its own widget class (RULE-36).
+- Reusable widgets belong in `platform_ui`, not copied between modules.
 
 ---
 
 ## Related
 
-- [App shell](06_app_shell.md) — how these packages are assembled into one app
-- [Guide: create a feature](../guides/01_new_feature.md)
-- [Guide: state management](../guides/03_state_management.md) · [routing](../guides/04_routing.md) · [cross-feature communication](../guides/10_cross_feature.md)
-- [Rules](../reference/01_rules.md) · [Naming](../reference/02_naming.md)
+- [`../guides/01_new_feature.md`](../guides/01_new_feature.md) — create a module with `dart tools/module_generator/generate.dart <name>`
+- [06_app_shell.md](06_app_shell.md) — how contributions are assembled
+- [`../reference/01_rules.md`](../reference/01_rules.md) — RULE-04, RULE-10, RULE-12, RULE-21, RULE-22, RULE-25

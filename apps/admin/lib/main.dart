@@ -1,4 +1,4 @@
-import 'package:platform_app_shell/platform_app_shell.dart';
+import 'package:platform_shell/platform_shell.dart';
 
 import 'app/app_hooks.dart';
 import 'app/app_profile.dart';

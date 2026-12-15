@@ -1,6 +1,6 @@
-import 'package:core_common/core_common.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:injectable/injectable.dart';
+import 'package:platform_core/platform_core.dart';
 
 import 'firebase_options_dev.dart' as dev;
 import 'firebase_options_prod.dart' as prod;

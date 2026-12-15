@@ -1,4 +1,4 @@
-import 'package:core_common/core_common.dart';
+import 'package:platform_core/platform_core.dart';
 
 // The `facts` region below is generated from app_manifest.yaml by
 //   dart tools/composer/composer.dart sync --app mobile

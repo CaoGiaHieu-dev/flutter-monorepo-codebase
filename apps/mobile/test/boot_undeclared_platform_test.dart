@@ -1,9 +1,9 @@
-import 'package:core_common/core_common.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_hooks.dart';
 import 'package:mobile_app/app/app_profile.dart';
-import 'package:platform_app_shell/platform_app_shell.dart';
+import 'package:platform_core/platform_core.dart';
+import 'package:platform_shell/platform_shell.dart';
 
 /// Booting this app on a platform its manifest does not declare would be a
 /// permanently blank window with no error (on Linux, before this app declared

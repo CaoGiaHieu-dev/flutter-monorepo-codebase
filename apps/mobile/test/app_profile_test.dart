@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:core_common/core_common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_profile.dart';
+import 'package:platform_core/platform_core.dart';
 
 /// What `apps/mobile` declares: android and ios (committed runners) with their
 /// switches, web and linux (generated runners) with push and deep links off,

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:admin_app/app/app_profile.dart';
-import 'package:core_common/core_common.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:platform_core/platform_core.dart';
 
 /// What `apps/admin` declares: the same switches on every platform it can run
 /// on, the three flavors, stated placeholder pin decisions on the platforms

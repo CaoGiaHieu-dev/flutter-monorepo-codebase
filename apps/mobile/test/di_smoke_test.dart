@@ -1,8 +1,5 @@
 import 'dart:io';
 
-import 'package:core_base_ui/core_base_ui.dart';
-import 'package:core_common/core_common.dart';
-import 'package:core_di/core_di.dart';
 import 'package:drift/drift.dart' show GeneratedDatabase;
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/foundation.dart';
@@ -13,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_hooks.dart';
 import 'package:mobile_app/app/app_profile.dart';
 import 'package:mobile_app/di/injection.dart';
-import 'package:platform_app_shell/platform_app_shell.dart';
+import 'package:platform_core/platform_core.dart';
+import 'package:platform_shell/platform_shell.dart';
+import 'package:platform_ui/platform_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Boots this app's real, generated DI graph — the one `main.dart` runs.

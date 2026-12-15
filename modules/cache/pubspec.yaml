@@ -1,0 +1,25 @@
+name: cache
+description: 'SAMPLE: the cache module — public API in lib/cache.dart, the rest under lib/src'
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: '>=3.14.3 <4.0.0'
+  flutter: '>=3.50.3'
+resolution: workspace
+dependencies:
+  platform_core:
+    path: ../../platform/core
+  injectable: ^3.0.0
+  freezed_annotation: ^3.1.0
+  flutter:
+    sdk: flutter
+  platform_infra:
+    path: ../../platform/infra
+  drift: ^2.36.0
+dev_dependencies:
+  build_runner: ^2.16.2
+  injectable_generator: ^3.1.4
+  freezed: ^4.0.3
+  drift_dev: ^2.36.0
+  flutter_test:
+    sdk: flutter

@@ -1,9 +1,9 @@
-import 'package:core_common/core_common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/firebase/firebase_module.dart';
 import 'package:mobile_app/firebase/firebase_options_dev.dart' as dev;
 import 'package:mobile_app/firebase/firebase_options_prod.dart' as prod;
 import 'package:mobile_app/firebase/firebase_options_staging.dart' as stg;
+import 'package:platform_core/platform_core.dart';
 
 /// The module as injectable's generated code builds it.
 class _M extends FirebaseModule {}

@@ -1,4 +1,4 @@
-import 'package:platform_app_shell/platform_app_shell.dart';
+import 'package:platform_shell/platform_shell.dart';
 
 /// Code this app runs at fixed points of the shell's boot — type
 /// `const ShellHooks(` and the IDE lists every hook, each documented with when

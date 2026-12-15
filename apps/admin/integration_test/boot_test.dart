@@ -2,7 +2,7 @@ import 'package:admin_app/main.dart' as app;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:platform_app_shell/platform_app_shell.dart';
+import 'package:platform_shell/platform_shell.dart';
 
 /// RULE-83: on the device this runs on, `main()` reaches its first screen and
 /// that screen is drawn — not merely built. Run per platform:

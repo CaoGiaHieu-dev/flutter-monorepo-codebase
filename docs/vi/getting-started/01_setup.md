@@ -78,6 +78,49 @@ dart tools/workspace_setup/configure.dart --stub-firebase
 
 Nó ghi ba file options Dart và một `google-services.json` cho mỗi flavor Android (tên package đọc từ `build.gradle.kts`), chỉ ở nơi chưa có, và liệt kê những gì đã ghi. App khi đó compile và build được, nhưng mọi thứ dựa vào Firebase (push, FCM token) không chạy. Hãy thay stub bằng cấu hình thật trước khi dựa vào chúng. Tất cả các file này git đều bỏ qua.
 
+Stub Dart mà nó ghi:
+
+```dart
+// CI-only stub. Not a real Firebase configuration: analysis and unit
+// tests never initialise Firebase, they only need this to compile.
+// Generate the real file with `flutterfire configure`.
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform => const FirebaseOptions(
+    apiKey: 'ci-stub',
+    appId: 'ci-stub',
+    messagingSenderId: 'ci-stub',
+    projectId: 'ci-stub',
+  );
+}
+```
+
+Và file cho Android:
+
+```json
+{
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "local-stub"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+        "android_client_info": {
+          "package_name": "com.example.codebase.dev"
+        }
+      },
+      "api_key": [
+        { "current_key": "local-stub" }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
+```
+
 ---
 
 ## 4. Sinh code sau khi cài đặt

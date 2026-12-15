@@ -77,6 +77,49 @@ dart tools/workspace_setup/configure.dart --stub-firebase
 
 It writes the three Dart options files and a `google-services.json` per Android flavor (package name read from `build.gradle.kts`), only where they do not exist yet, and lists what it wrote. The app then compiles and builds, but nothing Firebase-backed (push, FCM token) works. Replace the stubs with real config before relying on it. All of these files are git-ignored.
 
+The Dart stub it writes:
+
+```dart
+// CI-only stub. Not a real Firebase configuration: analysis and unit
+// tests never initialise Firebase, they only need this to compile.
+// Generate the real file with `flutterfire configure`.
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform => const FirebaseOptions(
+    apiKey: 'ci-stub',
+    appId: 'ci-stub',
+    messagingSenderId: 'ci-stub',
+    projectId: 'ci-stub',
+  );
+}
+```
+
+And the Android one:
+
+```json
+{
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "local-stub"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+        "android_client_info": {
+          "package_name": "com.example.codebase.dev"
+        }
+      },
+      "api_key": [
+        { "current_key": "local-stub" }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
+```
+
 ---
 
 ## 4. Code generation after setup

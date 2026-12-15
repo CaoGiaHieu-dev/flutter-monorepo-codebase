@@ -107,7 +107,7 @@ List<NativeImportProblem> nativeImportProblems(
             '$rel:${directive.line}: imports $uri, which $reason — every web '
             'build of an app that links ${pkg.name} fails while flutter '
             'analyze stays clean. Reach it through a configurable import '
-            'whose file is in kPlatformForkAllowList (as core_database\'s '
+            'whose file is in kPlatformForkAllowList (as platform_infra\'s '
             'database_connection_factory.dart does), keep it in test/, or '
             "declare the package's platforms: without web (RULE-82)",
           ),

@@ -2,11 +2,11 @@ import 'dart_source.dart';
 
 /// R17 — a platform difference is an app decision (RULE-82).
 ///
-/// What an app enables on a platform is declared in its manifest and read from
+/// What an app enables on a platform is declared in its app profile and read from
 /// `PlatformFacts`; the one place that turns the Flutter runtime into an
 /// `AppPlatform` is `resolveAppPlatform()`. A `Platform.isIOS`, `kIsWeb`,
 /// `defaultTargetPlatform` or `TargetPlatform.*` anywhere else is a second,
-/// private answer to "where am I running" that no manifest can see and no gate
+/// private answer to "where am I running" that no app profile can see and no gate
 /// can check — the bug class that left a Linux build with a blank window. A
 /// configurable import or export (`if (dart.library.js_interop)`) is a
 /// compile-time fork too, so it is counted the same way.
@@ -20,24 +20,24 @@ import 'dart_source.dart';
 /// Hand-written Dart that may fork on the platform, and why. Keys are
 /// repo-relative POSIX paths.
 const Map<String, String> kPlatformForkAllowList = {
-  'platform/foundation/common/lib/src/config/platform_resolver.dart':
+  'platform/core/lib/src/common/config/platform_resolver.dart':
       'the policy fork itself: resolveAppPlatform() maps kIsWeb and '
       'defaultTargetPlatform to AppPlatform, web first because Platform.* '
       'throws there',
-  'platform/foundation/common/lib/src/go_route_data_custom.dart':
+  'platform/core/lib/src/common/go_route_data_custom.dart':
       'the page type is an OS convention (CupertinoPage on iOS, MaterialPage '
       'on the web, a Cupertino-style slide elsewhere); every page is wrapped '
       'in RouteAwareWidget on every platform',
-  'platform/infra/database/lib/src/database_connection_factory.dart':
+  'platform/infra/lib/src/database/database_connection_factory.dart':
       'drift/native and sqlite3 need dart:ffi, which the web lacks; the web '
       'opens drift\'s wasm build instead (a configurable import: the compiler '
       'picks, nothing forks at run time)',
-  'platform/infra/database/lib/src/connection/native_connection.dart':
+  'platform/infra/lib/src/database/connection/native_connection.dart':
       'where an app\'s private files live is an OS convention: Android and '
       'iOS keep the documents directory shipped installs use; on Windows and '
       'Linux documents is the user\'s shared folder, so the desktop uses the '
       'support directory',
-  'platform/ui/design_system/lib/src/theme/theme_provider.dart':
+  'platform/ui/lib/src/design_system/theme/theme_provider.dart':
       'PageTransitionsTheme is a table keyed by TargetPlatform: a transition '
       'per OS convention, not a choice an app makes',
 };

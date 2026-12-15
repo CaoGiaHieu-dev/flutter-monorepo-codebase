@@ -52,434 +52,163 @@ void main() {
     expect(run, exitsWith(64));
   });
 
-  group('R1 dependency direction', () {
-    test('an approved core -> domain_core edge passes', () async {
-      final run = await check({
-        'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-        'platform/state/provider/pubspec.yaml': pubspec(
-          'provider_state_management',
-          deps: ['domain_core'],
-        ),
-        'platform/state/provider/lib/p.dart':
-            "import 'package:domain_core/domain_core.dart';\n",
-      });
-      expectClean(run, 'R1');
-    });
+  /// A workspace of the real shape: two platform groups and two modules.
+  /// [extra] adds or replaces files.
+  Map<String, String> layout([Map<String, String> extra = const {}]) => {
+    'platform/core/pubspec.yaml': pubspec('platform_core'),
+    'platform/core/lib/domain.dart': "export 'src/domain/result.dart';\n",
+    'platform/core/lib/src/domain/result.dart': 'class Result {}\n',
+    'platform/ui/pubspec.yaml': pubspec('platform_ui', deps: ['platform_core']),
+    'modules/a/pubspec.yaml': pubspec('a', deps: ['platform_core', 'b']),
+    'modules/a/lib/a.dart': "export 'src/api/a_navigator.dart';\n",
+    'modules/a/lib/src/api/a_navigator.dart': 'abstract class ANavigator {}\n',
+    'modules/a/lib/src/domain/entity.dart':
+        "import 'package:platform_core/domain.dart';\n"
+        "import 'package:a/src/domain/other.dart';\n"
+        "import 'other.dart';\n",
+    'modules/a/lib/src/domain/other.dart': 'class Other {}\n',
+    'modules/a/lib/src/data/repo.dart': "import '../domain/entity.dart';\n",
+    'modules/a/lib/src/feature/page.dart':
+        "import '../domain/entity.dart';\n"
+        "import 'package:b/b.dart';\n",
+    'modules/b/pubspec.yaml': pubspec('b'),
+    'modules/b/lib/b.dart': '',
+    'modules/b/lib/src/feature/x.dart': '',
+    'apps/demo/pubspec.yaml': pubspec('demo_app', deps: ['a']),
+    'apps/demo/lib/di/injection.dart': "import 'package:a/a.dart';\n",
+    ...extra,
+  };
 
-    test('a core package importing a feature fails', () async {
-      final run = await check({
-        'modules/bar/feature/pubspec.yaml': pubspec('feature_bar'),
-        'platform/infra/foo/pubspec.yaml': pubspec(
-          'core_foo',
-          deps: ['feature_bar'],
-        ),
-        'platform/infra/foo/lib/foo.dart':
-            "import 'package:feature_bar/feature_bar.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/infra/foo/lib/foo.dart:1');
-      expect(run.output, contains('declares `feature_bar`'));
-    });
-
-    test('the approved data_core -> domain_core edge passes', () async {
-      final run = await check({
-        'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-        'platform/layers/data/pubspec.yaml': pubspec(
-          'data_core',
-          deps: ['domain_core'],
-        ),
-        'platform/layers/data/lib/d.dart':
-            "import 'package:domain_core/domain_core.dart';\n"
-            "import 'package:data_core/src/x.dart';\n",
-      });
-      expectClean(run, 'R1');
-    });
-
-    test('data_core importing and declaring a feature fails', () async {
-      final run = await check({
-        'modules/auth/feature/pubspec.yaml': pubspec('feature_auth'),
-        'platform/layers/data/pubspec.yaml': pubspec(
-          'data_core',
-          deps: ['feature_auth'],
-        ),
-        'platform/layers/data/lib/d.dart':
-            "import 'package:feature_auth/feature_auth.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/layers/data/lib/d.dart:1');
-      expect(run.output, contains('core package `data_core` imports'));
-      expect(run.output, contains('platform/layers/data/pubspec.yaml'));
-      expect(run.output, contains('core package `data_core` declares'));
-    });
-
-    test('data_core importing a module API package fails', () async {
-      final run = await check({
-        'modules/home/api/pubspec.yaml': pubspec('home_api'),
-        'platform/layers/data/pubspec.yaml': pubspec(
-          'data_core',
-          deps: ['home_api'],
-        ),
-        'platform/layers/data/lib/d.dart':
-            "import 'package:home_api/home_api.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/layers/data/lib/d.dart:1');
-      expect(run.output, contains('imports `home_api`'));
-    });
-
-    test('domain_core importing and declaring a module domain fails', () async {
-      final run = await check({
-        'modules/auth/domain/pubspec.yaml': pubspec('domain_auth'),
-        'platform/layers/domain/pubspec.yaml': pubspec(
-          'domain_core',
-          deps: ['domain_auth'],
-        ),
-        'platform/layers/domain/lib/d.dart':
-            "import 'package:domain_auth/domain_auth.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/layers/domain/lib/d.dart:1');
-      expect(run.output, contains('core package `domain_core` declares'));
-      expect(run.output, contains('platform/layers/domain/pubspec.yaml'));
-    });
-
-    test('an unapproved platform edge into domain_core still fails', () async {
-      final run = await check({
-        'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-        'platform/infra/net/pubspec.yaml': pubspec(
-          'core_net',
-          deps: ['domain_core'],
-        ),
-        'platform/infra/net/lib/n.dart':
-            "import 'package:domain_core/domain_core.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/infra/net/lib/n.dart:1');
-    });
-
-    test('a platform package is core wherever its name points', () async {
-      final run = await check({
-        'modules/x/feature/pubspec.yaml': pubspec('feature_x'),
-        'platform/infra/odd/pubspec.yaml': pubspec(
-          'data_odd',
-          deps: ['feature_x'],
-        ),
-      });
-      expectViolation(run, 'R1', 'platform/infra/odd/pubspec.yaml');
-    });
-  });
-
-  group('R2 domain is pure Dart', () {
-    test('dart: imports and a pure-Dart dev dependency pass', () async {
-      final run = await check({
-        'modules/x/domain/pubspec.yaml': pubspec(
-          'domain_x',
-          devDeps: ['test'],
-        ),
-        'modules/x/domain/lib/x.dart':
-            "import 'dart:async';\nimport 'dart:convert';\n",
-        'modules/x/domain/test/x_test.dart':
-            "import 'package:test/test.dart';\n",
-      });
-      expectClean(run, 'R2');
-    });
-
-    test('a Flutter dev dependency or test import fails too', () async {
-      final run = await check({
-        'modules/x/domain/pubspec.yaml': pubspec(
-          'domain_x',
-          devDeps: ['flutter_test'],
-        ),
-        'modules/x/domain/test/x_test.dart':
-            "import 'package:flutter_test/flutter_test.dart';\n",
-      });
-      expectViolation(run, 'R2', 'modules/x/domain/pubspec.yaml');
-      expect(run.output, contains('declares under `dev_dependencies:`'));
-      expect(run.output, contains('modules/x/domain/test/x_test.dart:1'));
-      expect(run.output, contains('imports from a test'));
-    });
-
-    for (final lib in [
-      'ui',
-      'html',
-      'js',
-      'js_interop',
-      'js_util',
-      'web_ui',
-    ]) {
-      test('a domain importing dart:$lib fails; the kernel too (R9)', () async {
-        final run = await check({
-          'modules/x/domain/pubspec.yaml': pubspec('domain_x'),
-          'modules/x/domain/lib/x.dart': "import 'dart:$lib';\n",
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-          ),
-          'platform/foundation/kernel/lib/k.dart':
-              "import 'dart:$lib' show Color;\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-        expect(run.output, contains('imports `dart:$lib`'));
-        expect(run.output, contains('R9 — '));
-        expect(run.output, contains('platform/foundation/kernel/lib/k.dart:1'));
-        expect(run.output, contains('Flutter-engine or browser-only'));
-      });
-    }
-
-    test('dart:io and dart:async are not engine-only', () async {
-      final run = await check({
-        'modules/x/domain/pubspec.yaml': pubspec('domain_x'),
-        'modules/x/domain/lib/x.dart':
-            "import 'dart:io';\nimport 'dart:isolate';\n",
-      });
-      expectClean(run, 'R2');
-    });
-
-    test('a domain package importing flutter fails', () async {
-      final run = await check({
-        'modules/x/domain/pubspec.yaml': pubspec('domain_x'),
-        'modules/x/domain/lib/x.dart':
-            "import 'package:flutter/foundation.dart';\n",
-      });
-      expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-    });
-
-    test('domain_core passes', () async {
-      final run = await check({
-        'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-        'modules/x/domain/pubspec.yaml': pubspec(
-          'domain_x',
-          deps: ['domain_core'],
-        ),
-        'modules/x/domain/lib/x.dart':
-            "import 'package:domain_core/domain_core.dart';\n",
-      });
-      expectClean(run, 'R2');
+  group('layering (R1, R2, R3, R10, R11)', () {
+    test('the real shape passes', () async {
+      final run = await check(layout());
+      expect(run, exitsWith(0), reason: run.output);
     });
 
     test(
-      "another module's domain package fails, imported or declared",
+      'R1: platform importing, declaring or testing a module fails',
       () async {
-        final run = await check({
-          'modules/y/domain/pubspec.yaml': pubspec('domain_y'),
-          'modules/x/domain/pubspec.yaml': pubspec(
-            'domain_x',
-            deps: ['domain_y'],
-          ),
-          'modules/x/domain/lib/x.dart':
-              "import 'package:domain_y/domain_y.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-        expect(run.output, contains("another module's domain package"));
-        expect(run.output, contains('modules/x/domain/pubspec.yaml'));
+        final run = await check(
+          layout({
+            'platform/ui/pubspec.yaml': pubspec(
+              'platform_ui',
+              deps: ['platform_core'],
+              devDeps: ['b'],
+            ),
+            'platform/ui/lib/x.dart': "import 'package:a/a.dart';\n",
+            'platform/ui/test/x_test.dart': "import 'package:b/b.dart';\n",
+          }),
+        );
+        expectViolation(run, 'R1', 'platform/ui/lib/x.dart:1');
+        expect(run.output, contains('platform/ui/test/x_test.dart:1'));
+        expect(run.output, contains('depends on module `b`'));
       },
     );
 
-    for (final entry in {
-      'core_network': 'platform/infra/network',
-      'platform_kernel': 'platform/foundation/kernel',
-      'data_core': 'platform/layers/data',
-      'feature_x': 'modules/x/feature',
-    }.entries) {
-      final dep = entry.key;
-      test('a domain package importing $dep fails', () async {
-        final run = await check({
-          '${entry.value}/pubspec.yaml': pubspec(dep),
-          'modules/x/domain/pubspec.yaml': pubspec('domain_x', deps: [dep]),
-          'modules/x/domain/lib/x.dart': "import 'package:$dep/$dep.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-        expect(run.output, contains('declares `$dep`'));
-      });
-    }
-
-    test('domain_core declaring a core_* package fails', () async {
-      final run = await check({
-        'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-        'platform/layers/domain/pubspec.yaml': pubspec(
-          'domain_core',
-          deps: ['core_di'],
-        ),
-      });
-      expectViolation(run, 'R2', 'platform/layers/domain/pubspec.yaml');
-    });
-
-    test('a domain package declaring dio fails', () async {
-      final run = await check({
-        'modules/x/domain/pubspec.yaml': pubspec('domain_x', deps: ['dio']),
-      });
-      expectViolation(run, 'R2', 'modules/x/domain/pubspec.yaml');
-    });
-
-    for (final dep in ['retrofit', 'drift', 'go_router', 'http']) {
-      test('a domain package declaring and importing $dep fails', () async {
-        final run = await check({
-          'modules/x/domain/pubspec.yaml': pubspec('domain_x', deps: [dep]),
-          'modules/x/domain/lib/x.dart': "import 'package:$dep/$dep.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-        expect(run.output, contains('modules/x/domain/pubspec.yaml'));
-        expect(run.output, contains('transport or persistence'));
-      });
-    }
-
-    test('a domain package using a module API package fails', () async {
-      final run = await check({
-        'modules/a/api/pubspec.yaml': pubspec('a_api'),
-        'modules/x/domain/pubspec.yaml': pubspec('domain_x', deps: ['a_api']),
-        'modules/x/domain/lib/x.dart': "import 'package:a_api/a_api.dart';\n",
-      });
-      expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-      expect(run.output, contains('a module API package'));
-    });
-
-    test('a domain package declaring a Flutter plugin fails', () async {
-      final run = await check({
-        ...hostedPackages({
-          'fancy_plugin':
-              'name: fancy_plugin\nflutter:\n  plugin:\n'
-              '    platforms:\n      android:\n        package: x\n',
+    test('R2: a domain file reaching Flutter, the UI layer, another '
+        'workspace package or dart:ui fails', () async {
+      final run = await check(
+        layout({
+          'modules/a/lib/src/domain/bad.dart':
+              "import 'package:flutter/material.dart';\n"
+              "import '../feature/page.dart';\n"
+              "import 'package:platform_core/platform_core.dart';\n"
+              "import 'dart:ui';\n",
         }),
-        'modules/x/domain/pubspec.yaml': pubspec(
-          'domain_x',
-          deps: ['fancy_plugin'],
-        ),
-      });
-      expectViolation(run, 'R2', 'modules/x/domain/pubspec.yaml');
-      expect(run.output, contains('a Flutter plugin'));
-    });
-
-    test('domain_core importing flutter fails like any domain', () async {
-      final run = await check({
-        'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-        'platform/layers/domain/lib/d.dart':
-            "import 'package:flutter/foundation.dart';\n",
-      });
-      expectViolation(run, 'R2', 'platform/layers/domain/lib/d.dart:1');
-    });
-  });
-
-  group('R3 feature boundaries', () {
-    test('a feature importing its domain passes', () async {
-      final run = await check({
-        'modules/a/domain/pubspec.yaml': pubspec('domain_a'),
-        'modules/a/feature/pubspec.yaml': pubspec(
-          'feature_a',
-          deps: ['domain_a'],
-        ),
-        'modules/a/feature/lib/a.dart':
-            "import 'package:domain_a/domain_a.dart';\n",
-      });
-      expectClean(run, 'R3');
-    });
-
-    test('a feature importing another feature fails', () async {
-      final run = await check({
-        'modules/b/feature/pubspec.yaml': pubspec('feature_b'),
-        'modules/a/feature/pubspec.yaml': pubspec(
-          'feature_a',
-          deps: ['feature_b'],
-        ),
-        'modules/a/feature/lib/a.dart':
-            "import 'package:feature_b/feature_b.dart';\n",
-      });
-      expectViolation(run, 'R3', 'modules/a/feature/lib/a.dart:1');
-      expect(run.output, contains('imports another feature `feature_b`'));
+      );
+      expectViolation(run, 'R2', 'modules/a/lib/src/domain/bad.dart:1');
+      for (final line in [2, 3, 4]) {
+        expect(run.output, contains('modules/a/lib/src/domain/bad.dart:$line'));
+      }
     });
 
     test(
-      'a feature declaring another feature, never importing it, fails',
+      'R2: a hosted Flutter plugin in the domain fails, pure Dart passes',
       () async {
-        final run = await check({
-          'modules/b/feature/pubspec.yaml': pubspec('feature_b'),
-          'modules/a/feature/pubspec.yaml': pubspec(
-            'feature_a',
-            deps: ['feature_b'],
-          ),
-          'modules/a/feature/lib/a.dart': 'const a = 1;\n',
-        });
-        expectViolation(run, 'R3', 'modules/a/feature/pubspec.yaml');
-        expect(run.output, contains('declares another feature `feature_b`'));
+        final run = await check(
+          layout({
+            ...hostedPackages({
+              'plugin_x':
+                  'name: plugin_x\nflutter:\n  plugin:\n    platforms: {}\n',
+              'pure_x': 'name: pure_x\n',
+            }),
+            'modules/a/pubspec.yaml': pubspec(
+              'a',
+              deps: ['platform_core', 'b', 'plugin_x', 'pure_x'],
+            ),
+            'modules/a/lib/src/domain/p.dart':
+                "import 'package:pure_x/pure_x.dart';\n"
+                "import 'package:plugin_x/plugin_x.dart';\n",
+          }),
+        );
+        expectViolation(run, 'R2', 'modules/a/lib/src/domain/p.dart:2');
+        expect(
+          run.output,
+          isNot(contains('modules/a/lib/src/domain/p.dart:1')),
+        );
       },
     );
 
     test(
-      'a feature declaring a data package, never importing it, fails',
+      'R3: feature -> data, data -> feature and api -> domain fail',
       () async {
-        final run = await check({
-          'modules/a/data/pubspec.yaml': pubspec('data_a'),
-          'modules/a/feature/pubspec.yaml': pubspec(
-            'feature_a',
-            deps: ['data_a'],
-          ),
-        });
-        expectViolation(run, 'R3', 'modules/a/feature/pubspec.yaml');
-        expect(run.output, contains('declares data package `data_a`'));
+        final run = await check(
+          layout({
+            'modules/a/lib/src/feature/f.dart': "import '../data/repo.dart';\n",
+            'modules/a/lib/src/data/d.dart':
+                "import 'package:a/src/feature/page.dart';\n",
+            'modules/a/lib/src/api/x.dart': "import '../domain/entity.dart';\n",
+          }),
+        );
+        expectViolation(run, 'R3', 'modules/a/lib/src/feature/f.dart:1');
+        expect(run.output, contains('modules/a/lib/src/data/d.dart:1'));
+        expect(run.output, contains('modules/a/lib/src/api/x.dart:1'));
       },
     );
 
-    test('a feature importing a data package fails', () async {
-      final run = await check({
-        'modules/a/data/pubspec.yaml': pubspec('data_a'),
-        'modules/a/feature/pubspec.yaml': pubspec(
-          'feature_a',
-          deps: ['data_a'],
-        ),
-        'modules/a/feature/lib/a.dart':
-            "import 'package:data_a/data_a.dart';\n",
-      });
-      expectViolation(run, 'R3', 'modules/a/feature/lib/a.dart:1');
+    test('R3: another module is reached through its public API, from the '
+        'feature only', () async {
+      final run = await check(
+        layout({
+          'modules/a/lib/src/feature/f.dart':
+              "import 'package:b/src/feature/x.dart';\n",
+          'modules/a/lib/src/data/d.dart': "import 'package:b/b.dart';\n",
+        }),
+      );
+      expectViolation(run, 'R3', 'modules/a/lib/src/feature/f.dart:1');
+      expect(run.output, contains('past its public API'));
+      expect(run.output, contains('modules/a/lib/src/data/d.dart:1'));
+    });
+
+    test('R10: an app file other than lib/di/injection.dart importing a '
+        'module fails', () async {
+      final run = await check(
+        layout({
+          'apps/demo/lib/main.dart': "import 'package:a/a.dart';\n",
+          'apps/demo/test/t_test.dart': "import 'package:a/a.dart';\n",
+          'apps/demo/test/di/injection.dart': "import 'package:a/a.dart';\n",
+        }),
+      );
+      expectViolation(run, 'R10', 'apps/demo/lib/main.dart:1');
+      expect(run.output, contains('apps/demo/test/t_test.dart:1'));
+      expect(run.output, contains('apps/demo/test/di/injection.dart:1'));
     });
 
     test(
-      'a data package on its domain, data_core and its own api passes',
+      'R11: a group reaching a later group, or an unknown group, fails',
       () async {
-        final run = await check({
-          'platform/layers/data/pubspec.yaml': pubspec('data_core'),
-          'modules/a/api/pubspec.yaml': pubspec('a_api'),
-          'modules/a/domain/pubspec.yaml': pubspec('domain_a'),
-          'modules/a/data/pubspec.yaml': pubspec(
-            'data_a',
-            deps: ['domain_a', 'data_core', 'a_api'],
-          ),
-          'modules/a/data/lib/a.dart':
-              "import 'package:domain_a/domain_a.dart';\n"
-              "import 'package:data_core/data_core.dart';\n"
-              "import 'package:a_api/a_api.dart';\n",
-        });
-        expectClean(run, 'R3');
-      },
-    );
-
-    test('a data package importing and declaring a feature fails', () async {
-      final run = await check({
-        'modules/a/feature/pubspec.yaml': pubspec('feature_a'),
-        'modules/a/data/pubspec.yaml': pubspec('data_a', deps: ['feature_a']),
-        'modules/a/data/lib/a.dart':
-            "import 'package:feature_a/feature_a.dart';\n",
-      });
-      expectViolation(run, 'R3', 'modules/a/data/lib/a.dart:1');
-      expect(run.output, contains('`data_a` imports feature `feature_a`'));
-      expect(run.output, contains('modules/a/data/pubspec.yaml'));
-      expect(run.output, contains('`data_a` declares feature `feature_a`'));
-    });
-
-    test("a data package depending on another module's data fails", () async {
-      final run = await check({
-        'modules/b/data/pubspec.yaml': pubspec('data_b'),
-        'modules/a/data/pubspec.yaml': pubspec('data_a', deps: ['data_b']),
-        'modules/a/data/lib/a.dart': "import 'package:data_b/data_b.dart';\n",
-      });
-      expectViolation(run, 'R3', 'modules/a/data/lib/a.dart:1');
-      expect(run.output, contains("another module's data package `data_b`"));
-      expect(run.output, contains('modules/a/data/pubspec.yaml'));
-    });
-
-    test(
-      'a data package declaring a sibling data package of its module passes',
-      () async {
-        final run = await check({
-          'modules/a/data/pubspec.yaml': pubspec('data_a'),
-          'modules/a/data_local/pubspec.yaml': pubspec(
-            'data_a_local',
-            deps: ['data_a'],
-          ),
-        });
-        expectClean(run, 'R3');
+        final run = await check(
+          layout({
+            'platform/core/pubspec.yaml': pubspec(
+              'platform_core',
+              deps: ['platform_ui'],
+            ),
+            'platform/state/pubspec.yaml': pubspec('platform_state'),
+          }),
+        );
+        expectViolation(run, 'R11', 'platform/core/pubspec.yaml');
+        expect(run.output, contains('core may depend on no other platform'));
+        expect(run.output, contains('platform/state, which is not a platform'));
       },
     );
   });
@@ -598,18 +327,18 @@ void main() {
       'a hand-written file in gen/ or generated/ is not generated',
       () async {
         final run = await check({
-          'platform/ui/kit/pubspec.yaml': pubspec('core_kit'),
-          'platform/ui/kit/lib/src/gen/zz_gen.dart':
-              'import \'package:feature_x/feature_x.dart\';\nfinal a = 16.w;\n',
-          'platform/ui/kit/lib/src/generated/hand.dart':
+          'platform/ui/pubspec.yaml': pubspec('platform_ui'),
+          'platform/ui/lib/src/gen/zz_gen.dart':
+              'import \'package:x/x.dart\';\nfinal a = 16.w;\n',
+          'platform/ui/lib/src/generated/hand.dart':
               'import \'package:flutter/material.dart\';\n'
               'Widget w() { debugPrint("x"); return const SizedBox(width: 16); }\n',
-          'modules/x/feature/pubspec.yaml': pubspec('feature_x'),
+          'modules/x/pubspec.yaml': pubspec('x'),
         });
         expect(run, exitsWith(1));
         expect(
           run.output,
-          contains('platform/ui/kit/lib/src/gen/zz_gen.dart:1'),
+          contains('platform/ui/lib/src/gen/zz_gen.dart:1'),
         );
         expect(run.output, contains('R7 — '));
         expect(run.output, contains('R19 — '));
@@ -621,14 +350,14 @@ void main() {
     test('real generator output in gen/ is skipped: flutter_gen by its header, '
         'gen-l10n by the l10n.yaml output-dir', () async {
       final run = await check({
-        'platform/ui/kit/pubspec.yaml': pubspec('core_kit'),
-        'platform/ui/kit/l10n.yaml':
+        'platform/ui/pubspec.yaml': pubspec('platform_ui'),
+        'platform/ui/l10n.yaml':
             'arb-dir: assets/language\noutput-dir: lib/src/gen/language\n',
-        'platform/ui/kit/lib/src/gen/assets.gen.dart':
+        'platform/ui/lib/src/gen/assets.gen.dart':
             '// dart format width=80\n/// GENERATED CODE - DO NOT MODIFY BY HAND\n'
             'final a = 16.w;\n',
-        'platform/ui/kit/lib/src/gen/language/app_localizations.dart':
-            "import 'package:feature_x/feature_x.dart';\nfinal a = 16.w;\n",
+        'platform/ui/lib/src/gen/language/app_localizations.dart':
+            "import 'package:x/x.dart';\nfinal a = 16.w;\n",
       });
       expectClean(run, 'R7');
       expect(run.output, isNot(contains('R1 — ')));
@@ -676,17 +405,17 @@ void main() {
     test('a module widget with a bare .sp fails; a string and a generated '
         'file do not', () async {
       final run = await check({
-        'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-        'modules/foo/feature/lib/a.dart': "const label = 'size 16.sp';\n",
-        'modules/foo/feature/lib/a.g.dart':
+        'modules/foo/pubspec.yaml': pubspec('foo'),
+        'modules/foo/lib/src/feature/a.dart': "const label = 'size 16.sp';\n",
+        'modules/foo/lib/src/feature/a.g.dart':
             '// GENERATED CODE - DO NOT MODIFY BY HAND\nfinal gap = 16.w;\n',
       });
       expectClean(run, 'R7');
       final bad = await check({
-        'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-        'modules/foo/feature/lib/a.dart': 'final f = (2 + 1).sp;\n',
+        'modules/foo/pubspec.yaml': pubspec('foo'),
+        'modules/foo/lib/src/feature/a.dart': 'final f = (2 + 1).sp;\n',
       });
-      expectViolation(bad, 'R7', 'modules/foo/feature/lib/a.dart:1');
+      expectViolation(bad, 'R7', 'modules/foo/lib/src/feature/a.dart:1');
     });
   });
 
@@ -762,24 +491,24 @@ void main() {
     /// `IFooContract` is declared in core_di and implemented only in
     /// `modules/foo`, so it disappears when that module is removed.
     Map<String, String> contractFixture(String shellLookup) => {
-      'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-      'platform/foundation/contracts/lib/i_foo_contract.dart':
+      'platform/core/pubspec.yaml': pubspec('platform_core'),
+      'platform/core/lib/src/contracts/i_foo_contract.dart':
           'abstract class IFooContract {}\n',
-      'modules/foo/feature/pubspec.yaml': pubspec(
-        'feature_foo',
-        deps: ['core_di'],
+      'modules/foo/pubspec.yaml': pubspec(
+        'foo',
+        deps: ['platform_core'],
       ),
-      'modules/foo/feature/lib/foo.dart':
-          "import 'package:core_di/core_di.dart';\n"
+      'modules/foo/lib/src/feature/foo.dart':
+          "import 'package:platform_core/platform_core.dart';\n"
           'class FooImpl implements IFooContract {}\n'
           // The owning module may resolve its own contract eagerly.
           'final own = getIt<IFooContract>();\n',
-      'platform/shell/app_shell/pubspec.yaml': pubspec(
-        'platform_app_shell',
-        deps: ['core_di'],
+      'platform/shell/pubspec.yaml': pubspec(
+        'platform_shell',
+        deps: ['platform_core'],
       ),
-      'platform/shell/app_shell/lib/shell.dart':
-          "import 'package:core_di/core_di.dart';\n$shellLookup\n",
+      'platform/shell/lib/shell.dart':
+          "import 'package:platform_core/platform_core.dart';\n$shellLookup\n",
     };
 
     test('getItOrNull outside the module, getIt inside it, pass', () async {
@@ -793,7 +522,7 @@ void main() {
       final run = await check(
         contractFixture('final foo = getIt<IFooContract>();'),
       );
-      expectViolation(run, 'R8', 'platform/shell/app_shell/lib/shell.dart:2');
+      expectViolation(run, 'R8', 'platform/shell/lib/shell.dart:2');
       expect(run.output, contains('modules/foo'));
     });
 
@@ -820,7 +549,7 @@ void main() {
           expect(run.output, contains('R8 — '));
           expect(
             run.output,
-            contains('platform/shell/app_shell/lib/shell.dart:2'),
+            contains('platform/shell/lib/shell.dart:2'),
           );
         });
       }
@@ -858,7 +587,7 @@ void main() {
           expect(run.output, contains('R8 — '));
           expect(
             run.output,
-            contains('platform/shell/app_shell/lib/shell.dart:'),
+            contains('platform/shell/lib/shell.dart:'),
           );
         });
       }
@@ -902,18 +631,18 @@ void main() {
 
     group('who implements a contract is read from code, not prose', () {
       Map<String, String> theme(String implementers) => {
-        'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-        'platform/foundation/contracts/lib/i_theme_storage.dart':
+        'platform/core/pubspec.yaml': pubspec('platform_core'),
+        'platform/core/lib/src/contracts/i_theme_storage.dart':
             'abstract class IThemeStorage {}\n',
-        'platform/ui/design_system/pubspec.yaml': pubspec(
-          'core_base_ui',
-          deps: ['core_di'],
+        'platform/ui/pubspec.yaml': pubspec(
+          'platform_ui',
+          deps: ['platform_core'],
         ),
-        'platform/ui/design_system/lib/theme.dart':
-            "import 'package:core_di/core_di.dart';\n"
+        'platform/ui/lib/theme.dart':
+            "import 'package:platform_core/platform_core.dart';\n"
             'final s = getIt<IThemeStorage>();\n',
-        'modules/settings/feature/pubspec.yaml': pubspec('feature_settings'),
-        'modules/settings/feature/lib/s.dart': implementers,
+        'modules/settings/pubspec.yaml': pubspec('settings'),
+        'modules/settings/lib/src/feature/s.dart': implementers,
       };
 
       test('a doc comment, a commented-out class and a string are not '
@@ -937,21 +666,21 @@ void main() {
         expectViolation(
           run,
           'R8',
-          'platform/ui/design_system/lib/theme.dart:2',
+          'platform/ui/lib/theme.dart:2',
         );
       });
 
       test('an import-prefixed implements counts like the plain one', () async {
         final run = await check(
           theme(
-            "import 'package:core_di/core_di.dart' as c;\n"
+            "import 'package:platform_core/platform_core.dart' as c;\n"
             'class T implements c.IThemeStorage {}\n',
           ),
         );
         expectViolation(
           run,
           'R8',
-          'platform/ui/design_system/lib/theme.dart:2',
+          'platform/ui/lib/theme.dart:2',
         );
       });
 
@@ -964,7 +693,7 @@ void main() {
         expectViolation(
           run,
           'R8',
-          'platform/ui/design_system/lib/theme.dart:2',
+          'platform/ui/lib/theme.dart:2',
         );
         final generic = await check(
           theme('class T implements IOther<int>, IThemeStorage {}\n'),
@@ -972,7 +701,7 @@ void main() {
         expectViolation(
           generic,
           'R8',
-          'platform/ui/design_system/lib/theme.dart:2',
+          'platform/ui/lib/theme.dart:2',
         );
       });
     });
@@ -980,12 +709,12 @@ void main() {
     group('a non-module injectable that requires a module-owned contract', () {
       Map<String, String> injected(String cls) => {
         ...contractFixture('final foo = getItOrNull<IFooContract>();'),
-        'platform/shell/app_shell/pubspec.yaml': pubspec(
-          'platform_app_shell',
-          deps: ['core_di', 'injectable'],
+        'platform/shell/pubspec.yaml': pubspec(
+          'platform_shell',
+          deps: ['platform_core', 'injectable'],
         ),
-        'platform/shell/app_shell/lib/needy.dart':
-            "import 'package:core_di/core_di.dart';\n"
+        'platform/shell/lib/needy.dart':
+            "import 'package:platform_core/platform_core.dart';\n"
             "import 'package:injectable/injectable.dart';\n"
             '$cls\n',
       };
@@ -1003,7 +732,7 @@ void main() {
         expectViolation(
           run,
           'R8',
-          'platform/shell/app_shell/lib/needy.dart:5',
+          'platform/shell/lib/needy.dart:5',
         );
         expect(run.output, contains('required constructor parameter'));
       });
@@ -1053,8 +782,8 @@ void main() {
       test('the owning module may inject its own contract', () async {
         final run = await check({
           ...contractFixture('final foo = getItOrNull<IFooContract>();'),
-          'modules/foo/feature/lib/needy.dart':
-              "import 'package:core_di/core_di.dart';\n"
+          'modules/foo/lib/src/feature/needy.dart':
+              "import 'package:platform_core/platform_core.dart';\n"
               'class Needy {\n'
               '  Needy(this._foo);\n'
               '  final IFooContract _foo;\n'
@@ -1062,427 +791,6 @@ void main() {
         });
         expectClean(run, 'R8');
       });
-    });
-  });
-
-  group('R9 the pure-Dart tier stays pure', () {
-    test('platform_kernel with pure-Dart dependencies passes', () async {
-      final run = await check({
-        'platform/foundation/kernel/pubspec.yaml': pubspec(
-          'platform_kernel',
-          deps: ['path'],
-        ),
-        'platform/foundation/kernel/lib/k.dart':
-            "import 'package:path/path.dart';\n",
-      });
-      expectClean(run, 'R9');
-    });
-
-    test('platform_kernel declaring flutter fails', () async {
-      final run = await check({
-        'platform/foundation/kernel/pubspec.yaml': pubspec(
-          'platform_kernel',
-          deps: ['flutter'],
-        ),
-      });
-      expectViolation(run, 'R9', 'platform/foundation/kernel/pubspec.yaml');
-    });
-
-    for (final dep in ['dio', 'retrofit', 'http', 'drift', 'go_router']) {
-      test('platform_kernel declaring and importing $dep fails', () async {
-        final run = await check({
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-            deps: [dep],
-          ),
-          'platform/foundation/kernel/lib/k.dart':
-              "import 'package:$dep/$dep.dart';\n",
-        });
-        expectViolation(run, 'R9', 'platform/foundation/kernel/lib/k.dart:1');
-        expect(run.output, contains('platform/foundation/kernel/pubspec.yaml'));
-      });
-    }
-
-    test(
-      'a hosted Flutter plugin in the kernel fails, pure Dart passes',
-      () async {
-        final hosted = hostedPackages({
-          'pure_helper': 'name: pure_helper\ndependencies:\n  path: any\n',
-          'fancy_plugin':
-              'name: fancy_plugin\nflutter:\n  plugin:\n'
-              '    platforms:\n      android:\n        package: x\n',
-        });
-        final clean = await check({
-          ...hosted,
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-            deps: ['pure_helper'],
-          ),
-          'platform/foundation/kernel/lib/k.dart':
-              "import 'package:pure_helper/pure_helper.dart';\n",
-        });
-        expectClean(clean, 'R9');
-
-        final run = await check({
-          ...hosted,
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-            deps: ['fancy_plugin'],
-          ),
-          'platform/foundation/kernel/lib/k.dart':
-              "import 'package:fancy_plugin/fancy_plugin.dart';\n",
-        });
-        expectViolation(run, 'R9', 'platform/foundation/kernel/lib/k.dart:1');
-        expect(run.output, contains('platform/foundation/kernel/pubspec.yaml'));
-        expect(run.output, contains('a Flutter plugin'));
-      },
-    );
-
-    test(
-      'a dependency that reaches the Flutter SDK through another fails',
-      () async {
-        final run = await check({
-          ...hostedPackages({
-            'wrapper': 'name: wrapper\ndependencies:\n  inner: any\n',
-            'inner':
-                'name: inner\ndependencies:\n  flutter:\n'
-                '    sdk: flutter\n',
-          }),
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-            deps: ['wrapper'],
-          ),
-        });
-        expectViolation(run, 'R9', 'platform/foundation/kernel/pubspec.yaml');
-        expect(run.output, contains('depends on the Flutter-bound `flutter`'));
-      },
-    );
-
-    test('a workspace package with a Flutter SDK dependency fails', () async {
-      final run = await check({
-        'platform/foundation/common/pubspec.yaml': pubspec(
-          'core_common',
-          deps: ['flutter'],
-        ),
-        'platform/foundation/kernel/pubspec.yaml': pubspec(
-          'platform_kernel',
-          deps: ['core_common'],
-        ),
-      });
-      expectViolation(run, 'R9', 'platform/foundation/kernel/pubspec.yaml');
-      expect(run.output, contains('declares `core_common`'));
-    });
-
-    test('a *_contracts package is not in the pure tier any more', () async {
-      final run = await check({
-        'platform/foundation/contracts/pubspec.yaml': pubspec(
-          'core_contracts',
-          deps: ['flutter'],
-        ),
-      });
-      expectClean(run, 'R9');
-    });
-  });
-
-  group('R10 the app shell composes modules, it does not import them', () {
-    Map<String, String> app(String mainImport) => {
-      'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-      'modules/auth/data/pubspec.yaml': pubspec('data_auth'),
-      'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-      'platform/layers/data/pubspec.yaml': pubspec(
-        'data_core',
-        deps: ['domain_core'],
-      ),
-      'apps/demo/app_manifest.yaml': 'app:\n  id: demo\n',
-      'apps/demo/pubspec.yaml': pubspec('demo_app', deps: ['feature_foo']),
-      'apps/demo/lib/di/injection.dart':
-          "import 'package:feature_foo/di/module.module.dart';\n",
-      'apps/demo/lib/main.dart': mainImport,
-    };
-
-    test('only injection.dart naming a module passes', () async {
-      final run = await check(app("import 'dart:async';\n"));
-      expectClean(run, 'R10');
-    });
-
-    test('any other app file importing a module fails', () async {
-      final run = await check(
-        app("import 'package:feature_foo/feature_foo.dart';\n"),
-      );
-      expectViolation(run, 'R10', 'apps/demo/lib/main.dart:1');
-      expect(run.output, isNot(contains('injection.dart:1')));
-    });
-
-    test(
-      'an app test importing a module fails, a platform import passes',
-      () async {
-        final clean = await check({
-          ...app("import 'dart:async';\n"),
-          'apps/demo/test/boot_test.dart':
-              "import 'package:flutter_test/flutter_test.dart';\n"
-              "import 'package:domain_core/domain_core.dart';\n"
-              "import 'package:data_core/data_core.dart';\n",
-        });
-        expectClean(clean, 'R10');
-
-        final run = await check({
-          ...app("import 'dart:async';\n"),
-          'apps/demo/test/boot_test.dart':
-              "import 'package:feature_foo/feature_foo.dart';\n",
-          'apps/demo/test/helpers/data_test.dart':
-              "import 'package:data_auth/data_auth.dart';\n",
-        });
-        expectViolation(run, 'R10', 'apps/demo/test/boot_test.dart:1');
-        expect(run.output, contains('apps/demo/test/helpers/data_test.dart:1'));
-      },
-    );
-
-    test('an injection.dart under test/ is not the composition root', () async {
-      final run = await check({
-        ...app("import 'dart:async';\n"),
-        'apps/demo/test/injection.dart':
-            "import 'package:feature_foo/feature_foo.dart';\n",
-      });
-      expectViolation(run, 'R10', 'apps/demo/test/injection.dart:1');
-    });
-
-    test(
-      'an injection.dart anywhere but lib/di/ is not the composition root',
-      () async {
-        final run = await check({
-          ...app("import 'dart:async';\n"),
-          'apps/demo/lib/other/injection.dart':
-              "import 'package:feature_foo/feature_foo.dart';\n",
-          'apps/demo/lib/injection.dart':
-              "import 'package:feature_foo/feature_foo.dart';\n",
-        });
-        expectViolation(run, 'R10', 'apps/demo/lib/other/injection.dart:1');
-        expect(run.output, contains('apps/demo/lib/injection.dart:1'));
-        expect(
-          run.output,
-          isNot(contains('apps/demo/lib/di/injection.dart:1')),
-        );
-      },
-    );
-
-    test(
-      'integration_test/, test_driver/, tool/ and bin/ are scanned too',
-      () async {
-        const naming = "import 'package:feature_foo/feature_foo.dart';\n";
-        final run = await check({
-          ...app("import 'dart:async';\n"),
-          'apps/demo/integration_test/app_test.dart': naming,
-          'apps/demo/test_driver/x.dart': naming,
-          'apps/demo/tool/x.dart': naming,
-          'apps/demo/bin/x.dart': naming,
-        });
-        expectViolation(
-          run,
-          'R10',
-          'apps/demo/integration_test/app_test.dart:1',
-        );
-        expect(run.output, contains('apps/demo/test_driver/x.dart:1'));
-        expect(run.output, contains('apps/demo/tool/x.dart:1'));
-        expect(run.output, contains('apps/demo/bin/x.dart:1'));
-      },
-    );
-
-    test('a generated file, build/ and .dart_tool/ are not scanned', () async {
-      const naming = "import 'package:feature_foo/feature_foo.dart';\n";
-      final run = await check({
-        ...app("import 'dart:async';\n"),
-        'apps/demo/lib/di/injection.config.dart':
-            '// GENERATED CODE - DO NOT MODIFY BY HAND\n$naming',
-        'apps/demo/build/x.dart': naming,
-        'apps/demo/.dart_tool/x.dart': naming,
-      });
-      expectClean(run, 'R10');
-    });
-
-    test(
-      'a hosted package named like a module is not a module package',
-      () async {
-        final run = await check({
-          ...app(
-            "import 'package:feature_discovery/feature_discovery.dart';\n",
-          ),
-          'apps/demo/pubspec.yaml': pubspec(
-            'demo_app',
-            deps: [
-              'feature_foo',
-              'feature_discovery',
-              'data_table_2',
-              'domain_driven',
-              'core_extension',
-              'billing_api',
-            ],
-          ),
-          'apps/demo/lib/b.dart':
-              "import 'package:data_table_2/data_table_2.dart';\n"
-              "import 'package:domain_driven/x.dart';\n"
-              "import 'package:core_extension/x.dart';\n"
-              "import 'package:billing_api/billing_api.dart';\n",
-        });
-        expectClean(run, 'R10');
-      },
-    );
-
-    test('a custom package under modules/ is a module package too', () async {
-      final run = await check({
-        ...app("import 'package:zed_shared/zed_shared.dart';\n"),
-        'modules/zed/shared/pubspec.yaml': pubspec('zed_shared'),
-      });
-      expectViolation(run, 'R10', 'apps/demo/lib/main.dart:1');
-    });
-
-    test('conditional-import configurations and the missing-space spelling '
-        'are read', () async {
-      final run = await check({
-        ...app(
-          "import 'stub.dart' if (dart.library.io) "
-          "'package:feature_foo/feature_foo.dart';\n",
-        ),
-        'apps/demo/lib/b.dart':
-            "import'package:feature_foo/feature_foo.dart';\n",
-        'apps/demo/lib/c.dart': "import 'dart:async'; import 'package:feature_foo/feature_foo.dart';\n",
-      });
-      expectViolation(run, 'R10', 'apps/demo/lib/main.dart:1');
-      expect(run.output, contains('apps/demo/lib/b.dart:1'));
-      expect(run.output, contains('apps/demo/lib/c.dart:1'));
-    });
-
-    test('a directive-looking line in a block comment or a string is not '
-        'an import', () async {
-      final run = await check({
-        ...app(
-          "/*\nimport 'package:feature_foo/feature_foo.dart';\n*/\n"
-          "const t = '''\nimport 'package:feature_foo/feature_foo.dart';\n''';\n",
-        ),
-      });
-      expectClean(run, 'R10');
-    });
-  });
-  group('R11 platform group direction', () {
-    /// Every group, wired along each edge the DAG allows — dev dependency
-    /// against the grain included, which R11 ignores. (An edge into
-    /// `domain_core` / `data_core` also needs R1's approved list, so the
-    /// fixture uses only the approved `provider_state_management` one.)
-    Map<String, String> dag() => {
-      'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-      'platform/foundation/kernel/pubspec.yaml': pubspec(
-        'platform_kernel',
-        deps: ['domain_core'],
-      ),
-      'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-      'platform/foundation/common/pubspec.yaml': pubspec(
-        'core_common',
-        deps: ['platform_kernel', 'core_di'],
-      ),
-      'platform/layers/data/pubspec.yaml': pubspec(
-        'data_core',
-        deps: ['platform_kernel', 'domain_core'],
-      ),
-      'platform/infra/network/pubspec.yaml': pubspec(
-        'core_network',
-        deps: ['platform_kernel'],
-      ),
-      'platform/ui/responsive/pubspec.yaml': pubspec('core_responsive'),
-      'platform/ui/ui_kit/pubspec.yaml': pubspec(
-        'core_ui_kit',
-        deps: ['core_common', 'core_responsive'],
-        devDeps: ['provider_state_management'],
-      ),
-      'platform/state/provider/pubspec.yaml': pubspec(
-        'provider_state_management',
-        deps: ['core_ui_kit', 'domain_core'],
-      ),
-      'platform/shell/adapters/pubspec.yaml': pubspec(
-        'platform_shell_adapters',
-        deps: ['core_network', 'core_ui_kit'],
-      ),
-      'platform/shell/app_shell/pubspec.yaml': pubspec(
-        'platform_app_shell',
-        deps: [
-          'platform_shell_adapters',
-          'provider_state_management',
-          'core_common',
-        ],
-      ),
-    };
-
-    test('every allowed edge (and a dev dependency) passes', () async {
-      final run = await check(dag());
-      expectClean(run, 'R11');
-    });
-
-    test('ui depending on state fails', () async {
-      final run = await check({
-        ...dag(),
-        'platform/ui/ui_kit/pubspec.yaml': pubspec(
-          'core_ui_kit',
-          deps: ['core_common', 'provider_state_management'],
-        ),
-      });
-      expectViolation(run, 'R11', 'platform/ui/ui_kit/pubspec.yaml');
-      expect(
-        run.output,
-        contains('depends on `provider_state_management` (platform/state)'),
-      );
-    });
-
-    test('infra depending on infra fails', () async {
-      final run = await check({
-        ...dag(),
-        'platform/infra/storage/pubspec.yaml': pubspec(
-          'core_storage',
-          deps: ['core_network'],
-        ),
-      });
-      expectViolation(run, 'R11', 'platform/infra/storage/pubspec.yaml');
-    });
-
-    test('domain_core depending on anything in platform/ fails', () async {
-      final run = await check({
-        ...dag(),
-        'platform/layers/domain/pubspec.yaml': pubspec(
-          'domain_core',
-          deps: ['core_di'],
-        ),
-      });
-      expectViolation(run, 'R11', 'platform/layers/domain/pubspec.yaml');
-      expect(run.output, contains('no other platform package'));
-    });
-
-    test('foundation depending on shell fails', () async {
-      final run = await check({
-        ...dag(),
-        'platform/foundation/common/pubspec.yaml': pubspec(
-          'core_common',
-          deps: ['platform_app_shell'],
-        ),
-      });
-      expectViolation(run, 'R11', 'platform/foundation/common/pubspec.yaml');
-    });
-
-    test('a platform group declaring a modules/ package fails', () async {
-      final run = await check({
-        ...dag(),
-        'modules/auth/feature/pubspec.yaml': pubspec('feature_auth'),
-        'platform/layers/data/pubspec.yaml': pubspec(
-          'data_core',
-          deps: ['platform_kernel', 'domain_core', 'feature_auth'],
-        ),
-      });
-      expectViolation(run, 'R11', 'platform/layers/data/pubspec.yaml');
-      expect(run.output, contains('No platform group may reach a module'));
-    });
-
-    test('a package outside a group folder fails', () async {
-      final run = await check({
-        'platform/stray/pubspec.yaml': pubspec('core_stray'),
-      });
-      expectViolation(run, 'R11', 'platform/stray/pubspec.yaml');
-      expect(run.output, contains('not in a platform group folder'));
     });
   });
 
@@ -1631,8 +939,8 @@ void main() {
   group('R14 data_sources/, never datasources/', () {
     test('data_sources/ passes', () async {
       final run = await check({
-        'modules/a/data/pubspec.yaml': pubspec('data_a'),
-        'modules/a/data/lib/src/data_sources/remote/a_remote.dart': '',
+        'modules/a/pubspec.yaml': pubspec('a'),
+        'modules/a/lib/src/data/src/data_sources/remote/a_remote.dart': '',
       });
       expectClean(run, 'R14');
     });
@@ -1640,12 +948,12 @@ void main() {
     test('a datasources/ folder fails, empty or not', () async {
       final ws = TempWorkspace.create({
         'pubspec.yaml': 'name: ws\n',
-        'modules/a/data/pubspec.yaml': pubspec('data_a'),
-        'modules/a/data/lib/src/datasources/a_remote.dart': '',
+        'modules/a/pubspec.yaml': pubspec('a'),
+        'modules/a/lib/src/data/src/datasources/a_remote.dart': '',
       });
       ws.mkdir('platform/infra/foo/lib/dataSources');
       final run = await tool.run(const [], workingDirectory: ws.root);
-      expectViolation(run, 'R14', 'modules/a/data/lib/src/datasources');
+      expectViolation(run, 'R14', 'modules/a/lib/src/data/src/datasources');
       expect(run.output, contains('platform/infra/foo/lib/dataSources'));
     });
 
@@ -1803,167 +1111,27 @@ void main() {
     test('a concrete I-named class fails, modifiers or not', () async {
       final run = await check({
         'platform/infra/foo/pubspec.yaml': pubspec('core_foo'),
-        'modules/a/feature/pubspec.yaml': pubspec('feature_a'),
-        'modules/a/feature/lib/a.dart':
+        'modules/a/pubspec.yaml': pubspec('a'),
+        'modules/a/lib/src/feature/a.dart':
             '@immutable\n'
             'class IAuthProvider {}\n'
             'final class IFinal {}\n',
         'apps/demo/lib/main.dart': '@immutable class IAppThing {}\n',
       });
-      expectViolation(run, 'R15', 'modules/a/feature/lib/a.dart:2');
-      expect(run.output, contains('modules/a/feature/lib/a.dart:3'));
+      expectViolation(run, 'R15', 'modules/a/lib/src/feature/a.dart:2');
+      expect(run.output, contains('modules/a/lib/src/feature/a.dart:3'));
       expect(run.output, contains('apps/demo/lib/main.dart:1'));
       expect(run.output, contains('`AuthProviderImpl`'));
     });
   });
 
-  group('R16 the shell catalog is complete', () {
-    const catalogPath =
-        'platform/shell/app_shell/lib/src/utils/shell_contract_constants.dart';
-
-    /// A catalog source with one row per type in [types].
-    String catalog(List<String> types) {
-      final rows = [
-        for (final t in types)
-          'ShellContract<$t>(\n'
-              "  id: '${t.toLowerCase()}',\n"
-              '  need: ShellNeed.optional,\n'
-              '  cardinality: ContractCardinality.one,\n'
-              "  consumer: 'a.dart:1',\n"
-              "  whenAbsent: 'nothing',\n"
-              '),',
-      ];
-      return 'const List<ShellContract<Object>> SHELL_CONTRACTS = [\n'
-          '${rows.join('\n')}\n];\n';
-    }
-
-    /// `IFooContract` is implemented only in `modules/foo`; `IBarContract` by
-    /// nobody (an app brings it). The shell package resolves [lookup].
-    Map<String, String> shellFixture({
-      required List<String> rows,
-      String lookup = 'final foo = getItOrNull<IFooContract>();',
-      Map<String, String> extra = const {},
-    }) => {
-      'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-      'platform/foundation/contracts/lib/contracts.dart':
-          'abstract class IFooContract {}\n'
-          'abstract class IBarContract {}\n',
-      'modules/foo/feature/pubspec.yaml': pubspec(
-        'feature_foo',
-        deps: ['core_di'],
-      ),
-      'modules/foo/feature/lib/foo.dart':
-          'class FooImpl implements IFooContract {}\n',
-      'platform/shell/app_shell/pubspec.yaml': pubspec(
-        'platform_app_shell',
-        deps: ['core_di'],
-      ),
-      catalogPath: catalog(rows),
-      'platform/shell/app_shell/lib/shell.dart':
-          "import 'package:core_di/core_di.dart';\n$lookup\n",
-      ...extra,
-    };
-
-    test('a module-implemented contract with a catalog row passes', () async {
-      final run = await check(shellFixture(rows: ['IFooContract']));
-      expectClean(run, 'R16');
-    });
-
-    test('an optional lookup with no row fails, naming the module', () async {
-      final run = await check(shellFixture(rows: ['IBarContract']));
-      expectViolation(run, 'R16', 'platform/shell/app_shell/lib/shell.dart:2');
-      expect(run.output, contains('`IFooContract`'));
-      expect(run.output, contains('implemented only in modules/foo'));
-      expect(run.output, contains('ShellContract<IFooContract>'));
-    });
-
-    test('a lookup of a contract nobody registers needs a row too', () async {
-      final run = await check(
-        shellFixture(
-          rows: ['IFooContract'],
-          lookup: 'final bar = getAllOrEmpty<IBarContract>();',
-        ),
-      );
-      expectViolation(run, 'R16', 'platform/shell/app_shell/lib/shell.dart:2');
-      expect(run.output, contains('No package registers it'));
-    });
-
-    test('a lookup of a type that is not a contract passes', () async {
-      final run = await check(
-        shellFixture(
-          rows: ['IFooContract'],
-          lookup: 'final hooks = getItOrNull<ShellHooks>();',
-          extra: {
-            'platform/shell/app_shell/lib/hooks.dart': 'class ShellHooks {}\n',
-          },
-        ),
-      );
-      expectClean(run, 'R16');
-    });
-
-    test('a lookup in a comment or a string passes', () async {
-      final run = await check(
-        shellFixture(
-          rows: ['IFooContract'],
-          lookup:
-              '// getItOrNull<IBarContract>()\n'
-              "const s = 'getItOrNull<IBarContract>()';",
-        ),
-      );
-      expectClean(run, 'R16');
-    });
-
-    test('an uncatalogued lookup outside platform/ is not the shell', () async {
-      final run = await check(
-        shellFixture(
-          rows: ['IFooContract'],
-          extra: {
-            'modules/foo/feature/lib/bar.dart':
-                'final bar = getItOrNull<IBarContract>();\n',
-          },
-        ),
-      );
-      expectClean(run, 'R16');
-    });
-
-    test('a row for a type no package declares fails', () async {
-      final run = await check(
-        shellFixture(rows: ['IFooContract', 'IGoneContract']),
-      );
-      expectViolation(run, 'R16', catalogPath);
-      expect(run.output, contains('`ShellContract<IGoneContract>`'));
-    });
-
-    test('a catalog row the parser cannot read fails', () async {
-      final run = await check(
-        shellFixture(
-          rows: ['IFooContract'],
-          extra: {
-            catalogPath:
-                'const SHELL_CONTRACTS = [\n'
-                'ShellContract<IFooContract>(id: 1),\n'
-                '];\n',
-          },
-        ),
-      );
-      expectViolation(run, 'R16', catalogPath);
-      expect(run.output, contains('cannot be read'));
-    });
-
-    test('a workspace with no catalog is not asked for one', () async {
-      final files = shellFixture(rows: ['IFooContract'])..remove(catalogPath);
-      final run = await check(files);
-      expectClean(run, 'R16');
-    });
-  });
-
   group('R17 platform forks are an app decision', () {
     const resolver =
-        'platform/foundation/common/lib/src/config/platform_resolver.dart';
+        'platform/core/lib/src/common/config/platform_resolver.dart';
 
     Map<String, String> forkFixture(Map<String, String> files) => {
-      'platform/foundation/common/pubspec.yaml': pubspec('core_common'),
-      'modules/a/feature/pubspec.yaml': pubspec('feature_a'),
+      'platform/core/pubspec.yaml': pubspec('platform_core'),
+      'modules/a/pubspec.yaml': pubspec('a'),
       'apps/demo/pubspec.yaml': pubspec('demo_app'),
       ...files,
     };
@@ -1976,7 +1144,7 @@ void main() {
               "import 'package:flutter/foundation.dart';\n"
               'final web = kIsWeb;\n'
               'final target = defaultTargetPlatform;\n',
-          'modules/a/feature/lib/a.dart':
+          'modules/a/lib/src/feature/a.dart':
               '/// Not `kIsWeb`, not Platform.isIOS.\n'
               "const s = 'Platform.isAndroid';\n",
         }),
@@ -1987,8 +1155,8 @@ void main() {
     test('a fork in a test, or outside lib/, is not read', () async {
       final run = await check(
         forkFixture({
-          'modules/a/feature/test/a_test.dart': 'final w = kIsWeb;\n',
-          'modules/a/feature/tool/x.dart': 'final w = kIsWeb;\n',
+          'modules/a/test/a_test.dart': 'final w = kIsWeb;\n',
+          'modules/a/tool/x.dart': 'final w = kIsWeb;\n',
         }),
       );
       expectClean(run, 'R17');
@@ -2005,11 +1173,11 @@ void main() {
       test('$fork in a feature fails, naming the file and the line', () async {
         final run = await check(
           forkFixture({
-            'modules/a/feature/lib/a.dart':
+            'modules/a/lib/src/feature/a.dart':
                 "import 'dart:io';\nfinal here = $fork;\n",
           }),
         );
-        expectViolation(run, 'R17', 'modules/a/feature/lib/a.dart:2');
+        expectViolation(run, 'R17', 'modules/a/lib/src/feature/a.dart:2');
         expect(run.output, contains('`${fork.replaceAll(' ', '')}`'));
         expect(run.output, contains('PlatformFacts'));
       });
@@ -2071,30 +1239,30 @@ void main() {
       () async {
         final run = await check(
           forkFixture({
-            'platform/x/pubspec.yaml': pubspec('core_x'),
-            'platform/x/lib/a.dart':
+            'platform/ui/pubspec.yaml': pubspec('platform_ui'),
+            'platform/ui/lib/a.dart':
                 "import 'n.dart' if (dart.library.io) 'w.dart';\n",
-            'platform/x/lib/n.dart': 'int n = 1;\n',
-            'platform/x/lib/w.dart': 'int n = 2;\n',
+            'platform/ui/lib/n.dart': 'int n = 1;\n',
+            'platform/ui/lib/w.dart': 'int n = 2;\n',
           }),
         );
-        expectViolation(run, 'R17', 'platform/x/lib/a.dart:1');
+        expectViolation(run, 'R17', 'platform/ui/lib/a.dart:1');
         expect(run.output, contains('`if(dart.library.io`'));
       },
     );
 
     test('a configurable import in an allow-listed file is clean', () async {
       const factory =
-          'platform/infra/database/lib/src/database_connection_factory.dart';
+          'platform/infra/lib/src/database/database_connection_factory.dart';
       final run = await check(
         forkFixture({
-          'platform/infra/database/pubspec.yaml': pubspec('core_database'),
+          'platform/infra/pubspec.yaml': pubspec('platform_infra'),
           factory:
               "import 'connection/native_connection.dart'\n"
               "    if (dart.library.js_interop) 'connection/web_connection.dart';\n",
-          'platform/infra/database/lib/src/connection/native_connection.dart':
+          'platform/infra/lib/src/database/connection/native_connection.dart':
               'int n = 1;\n',
-          'platform/infra/database/lib/src/connection/web_connection.dart':
+          'platform/infra/lib/src/database/connection/web_connection.dart':
               'int n = 2;\n',
         }),
       );
@@ -2109,13 +1277,13 @@ void main() {
 
   group('R22 native-only libraries stay behind a configurable import', () {
     const factory =
-        'platform/infra/database/lib/src/database_connection_factory.dart';
+        'platform/infra/lib/src/database/database_connection_factory.dart';
     const native =
-        'platform/infra/database/lib/src/connection/native_connection.dart';
+        'platform/infra/lib/src/database/connection/native_connection.dart';
 
     Map<String, String> database({String nativeBody = ''}) => {
-      'platform/infra/database/pubspec.yaml': pubspec(
-        'core_database',
+      'platform/infra/pubspec.yaml': pubspec(
+        'platform_infra',
         deps: _nativeDeps,
       ),
       factory:
@@ -2128,19 +1296,19 @@ void main() {
           "import 'package:sqlite3/sqlite3.dart';\n"
           'final t = defaultTargetPlatform;\n'
           '$nativeBody',
-      'platform/infra/database/lib/src/connection/web_connection.dart':
+      'platform/infra/lib/src/database/connection/web_connection.dart':
           "import 'package:drift/wasm.dart';\n",
     };
 
     test('an ordinary lib/ file of a web-linkable package fails, naming the '
         'file, the line and the way out', () async {
       final run = await check({
-        'modules/x/data/pubspec.yaml': pubspec('data_x', deps: _nativeDeps),
-        'modules/x/data/lib/a.dart':
+        'modules/x/pubspec.yaml': pubspec('x', deps: _nativeDeps),
+        'modules/x/lib/src/data/a.dart':
             "import 'package:drift/drift.dart';\n"
             "import 'package:drift/native.dart';\n",
       });
-      expectViolation(run, 'R22', 'modules/x/data/lib/a.dart:2');
+      expectViolation(run, 'R22', 'modules/x/lib/src/data/a.dart:2');
       expect(run.output, contains('imports package:drift/native.dart'));
       expect(run.output, contains('kPlatformForkAllowList'));
     });
@@ -2148,19 +1316,19 @@ void main() {
     for (final lib in kNativeOnlyLibraries.keys) {
       test('$lib is one of them', () async {
         final run = await check({
-          'platform/x/pubspec.yaml': pubspec('core_x', deps: _nativeDeps),
-          'platform/x/lib/a.dart': "import '$lib';\n",
+          'platform/ui/pubspec.yaml': pubspec('platform_ui', deps: _nativeDeps),
+          'platform/ui/lib/a.dart': "import '$lib';\n",
         });
-        expectViolation(run, 'R22', 'platform/x/lib/a.dart:1');
+        expectViolation(run, 'R22', 'platform/ui/lib/a.dart:1');
       });
     }
 
     test('an export counts as well as an import', () async {
       final run = await check({
-        'platform/x/pubspec.yaml': pubspec('core_x', deps: _nativeDeps),
-        'platform/x/lib/a.dart': "export 'package:sqlite3/sqlite3.dart';\n",
+        'platform/ui/pubspec.yaml': pubspec('platform_ui', deps: _nativeDeps),
+        'platform/ui/lib/a.dart': "export 'package:sqlite3/sqlite3.dart';\n",
       });
-      expectViolation(run, 'R22', 'platform/x/lib/a.dart:1');
+      expectViolation(run, 'R22', 'platform/ui/lib/a.dart:1');
     });
 
     test('the default target of an allow-listed configurable import is '
@@ -2180,22 +1348,22 @@ void main() {
     test('a configurable import outside the allow-list does not make its '
         'target clean', () async {
       final run = await check({
-        'platform/x/pubspec.yaml': pubspec('core_x', deps: _nativeDeps),
-        'platform/x/lib/a.dart':
+        'platform/ui/pubspec.yaml': pubspec('platform_ui', deps: _nativeDeps),
+        'platform/ui/lib/a.dart':
             "import 'n.dart' if (dart.library.js_interop) 'w.dart';\n",
-        'platform/x/lib/n.dart': "import 'dart:ffi';\n",
-        'platform/x/lib/w.dart': 'int w = 1;\n',
+        'platform/ui/lib/n.dart': "import 'dart:ffi';\n",
+        'platform/ui/lib/w.dart': 'int w = 1;\n',
       });
-      expectViolation(run, 'R22', 'platform/x/lib/n.dart:1');
+      expectViolation(run, 'R22', 'platform/ui/lib/n.dart:1');
     });
 
     test(
       "a configuration's URI that no web build loads is not judged",
       () async {
         final run = await check({
-          'platform/x/pubspec.yaml': pubspec('core_x', deps: _nativeDeps),
-          'platform/x/lib/a.dart': "import 'stub.dart' if (dart.library.io) 'package:path_provider/path_provider.dart';\n",
-          'platform/x/lib/stub.dart': 'int s = 1;\n',
+          'platform/ui/pubspec.yaml': pubspec('platform_ui', deps: _nativeDeps),
+          'platform/ui/lib/a.dart': "import 'stub.dart' if (dart.library.io) 'package:path_provider/path_provider.dart';\n",
+          'platform/ui/lib/stub.dart': 'int s = 1;\n',
         });
         // The configurable import itself is R17's business, not R22's.
         expect(run.output, isNot(contains('R22 — ')));
@@ -2215,8 +1383,8 @@ void main() {
     });
 
     group('the native side is read from the condition, not the position', () {
-      const probe = 'platform/infra/database/lib/src/ffi_probe.dart';
-      const stub = 'platform/infra/database/lib/src/ffi_probe_stub.dart';
+      const probe = 'platform/infra/lib/src/database/ffi_probe.dart';
+      const stub = 'platform/infra/lib/src/database/ffi_probe_stub.dart';
 
       Map<String, String> withProbe(String directive, {required String ffi}) =>
           database()
@@ -2299,9 +1467,10 @@ void main() {
         'platforms: [android, ios, linux]\n',
       ]) {
         final run = await check({
-          'modules/x/data/pubspec.yaml':
-              '${pubspec('data_x', deps: _nativeDeps)}$platforms',
-          'modules/x/data/lib/a.dart': "import 'package:drift/native.dart';\n",
+          'modules/x/pubspec.yaml':
+              '${pubspec('x', deps: _nativeDeps)}$platforms',
+          'modules/x/lib/src/data/a.dart':
+              "import 'package:drift/native.dart';\n",
         });
         expectClean(run, 'R22');
       }
@@ -2309,19 +1478,19 @@ void main() {
 
     test('a package whose platforms: list web is held to it', () async {
       final run = await check({
-        'modules/x/data/pubspec.yaml':
-            '${pubspec('data_x', deps: _nativeDeps)}platforms:\n  android:\n  web:\n',
-        'modules/x/data/lib/a.dart': "import 'package:drift/native.dart';\n",
+        'modules/x/pubspec.yaml':
+            '${pubspec('x', deps: _nativeDeps)}platforms:\n  android:\n  web:\n',
+        'modules/x/lib/src/data/a.dart':
+            "import 'package:drift/native.dart';\n",
       });
-      expectViolation(run, 'R22', 'modules/x/data/lib/a.dart:1');
+      expectViolation(run, 'R22', 'modules/x/lib/src/data/a.dart:1');
     });
 
     test('a test file, or a file outside lib/, is not read', () async {
       final run = await check({
-        'modules/x/data/pubspec.yaml': pubspec('data_x', deps: _nativeDeps),
-        'modules/x/data/test/a_test.dart':
-            "import 'package:drift/native.dart';\n",
-        'modules/x/data/tool/x.dart': "import 'dart:ffi';\n",
+        'modules/x/pubspec.yaml': pubspec('x', deps: _nativeDeps),
+        'modules/x/test/a_test.dart': "import 'package:drift/native.dart';\n",
+        'modules/x/tool/x.dart': "import 'dart:ffi';\n",
         'platform/infra/database/pubspec.yaml': pubspec(
           'core_database',
           deps: _nativeDeps,
@@ -2344,11 +1513,11 @@ void main() {
 
   group('R18 Bloc event handlers are async', () {
     Map<String, String> bloc(String body) => {
-      'modules/foo/feature/pubspec.yaml': pubspec(
-        'feature_foo',
+      'modules/foo/pubspec.yaml': pubspec(
+        'foo',
         deps: ['bloc_state_management'],
       ),
-      'modules/foo/feature/lib/foo_bloc.dart':
+      'modules/foo/lib/src/feature/foo_bloc.dart':
           "import 'package:bloc_state_management/bloc_state_management.dart';\n"
           'class FooBloc extends BaseBloc<Object, int> {\n'
           '$body\n'
@@ -2390,7 +1559,11 @@ void main() {
           '  }\n',
         ),
       );
-      expectViolation(run, 'R18', 'modules/foo/feature/lib/foo_bloc.dart:4');
+      expectViolation(
+        run,
+        'R18',
+        'modules/foo/lib/src/feature/foo_bloc.dart:4',
+      );
       expect(run.output, contains('not `async`'));
     });
 
@@ -2402,7 +1575,11 @@ void main() {
           '  }\n',
         ),
       );
-      expectViolation(run, 'R18', 'modules/foo/feature/lib/foo_bloc.dart:4');
+      expectViolation(
+        run,
+        'R18',
+        'modules/foo/lib/src/feature/foo_bloc.dart:4',
+      );
     });
 
     test('a tear-off of a method that is not async fails', () async {
@@ -2414,7 +1591,11 @@ void main() {
           '  Future<void> _onA(A event, Emitter<int> emit) => _load(emit);\n',
         ),
       );
-      expectViolation(run, 'R18', 'modules/foo/feature/lib/foo_bloc.dart:4');
+      expectViolation(
+        run,
+        'R18',
+        'modules/foo/lib/src/feature/foo_bloc.dart:4',
+      );
       expect(run.output, contains('`_onA` is not declared `async`'));
     });
 
@@ -2453,8 +1634,8 @@ void main() {
           .replaceAll('{{pascalNameInput}}', 'Notes')
           .replaceAll('{{snakeNameInput}}', 'notes');
       final run = await check({
-        'modules/notes/feature/pubspec.yaml': pubspec(
-          'feature_notes',
+        'modules/notes/pubspec.yaml': pubspec(
+          'notes',
           deps: [
             'bloc_state_management',
             'domain_core',
@@ -2462,14 +1643,14 @@ void main() {
             'injectable',
           ],
         ),
-        'modules/notes/feature/lib/notes_bloc.dart': rendered,
+        'modules/notes/lib/src/feature/notes_bloc.dart': rendered,
       });
       expectClean(run, 'R18');
       // The same template with its handler stripped of `async` is caught: the
       // check is reading the template's real handler, not passing vacuously.
       final broken = await check({
-        'modules/notes/feature/pubspec.yaml': pubspec(
-          'feature_notes',
+        'modules/notes/pubspec.yaml': pubspec(
+          'notes',
           deps: [
             'bloc_state_management',
             'domain_core',
@@ -2477,7 +1658,7 @@ void main() {
             'injectable',
           ],
         ),
-        'modules/notes/feature/lib/notes_bloc.dart': rendered.replaceFirst(
+        'modules/notes/lib/src/feature/notes_bloc.dart': rendered.replaceFirst(
           ') async => emitResult(',
           ') => emitResult(',
         ),
@@ -2485,7 +1666,7 @@ void main() {
       expectViolation(
         broken,
         'R18',
-        'modules/notes/feature/lib/notes_bloc.dart:21',
+        'modules/notes/lib/src/feature/notes_bloc.dart:21',
       );
     });
 
@@ -2531,11 +1712,11 @@ void main() {
 
     test('print in a module lib fails; in test/ it passes', () async {
       final run = await check({
-        'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-        'modules/foo/feature/lib/foo.dart': 'void f() => print(1);\n',
-        'modules/foo/feature/test/foo_test.dart': 'void main() => print(1);\n',
+        'modules/foo/pubspec.yaml': pubspec('foo'),
+        'modules/foo/lib/src/feature/foo.dart': 'void f() => print(1);\n',
+        'modules/foo/test/foo_test.dart': 'void main() => print(1);\n',
       });
-      expectViolation(run, 'R19', 'modules/foo/feature/lib/foo.dart:1');
+      expectViolation(run, 'R19', 'modules/foo/lib/src/feature/foo.dart:1');
       expect(run.output, isNot(contains('foo_test.dart')));
     });
 
@@ -2626,442 +1807,20 @@ void main() {
 
     test('a generated file and a test pass; a module widget fails', () async {
       final run = await check({
-        'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-        'modules/foo/feature/lib/a.freezed.dart':
+        'modules/foo/pubspec.yaml': pubspec('foo'),
+        'modules/foo/lib/src/feature/a.freezed.dart':
             '// GENERATED CODE - DO NOT MODIFY BY HAND\n'
             'final a = EdgeInsets.all(16);\n',
-        'modules/foo/feature/test/a_test.dart':
-            'final a = EdgeInsets.all(16);\n',
+        'modules/foo/test/a_test.dart': 'final a = EdgeInsets.all(16);\n',
       });
       expectClean(run, 'R20');
       final bad = await check({
-        'modules/foo/feature/pubspec.yaml': pubspec('feature_foo'),
-        'modules/foo/feature/lib/page.dart': 'final a = EdgeInsets.all(16);\n',
+        'modules/foo/pubspec.yaml': pubspec('foo'),
+        'modules/foo/lib/src/feature/page.dart':
+            'final a = EdgeInsets.all(16);\n',
       });
-      expectViolation(bad, 'R20', 'modules/foo/feature/lib/page.dart:1');
+      expectViolation(bad, 'R20', 'modules/foo/lib/src/feature/page.dart:1');
     });
-  });
-
-  group('where the repository is cloned never changes the answer', () {
-    /// A small but complete workspace: platform, one module, an app.
-    Map<String, String> tree({String platformImport = ''}) => {
-      'pubspec.yaml': 'name: ws\n',
-      'platform/layers/domain/pubspec.yaml': pubspec('domain_core'),
-      'platform/infra/network/pubspec.yaml': pubspec(
-        'core_network',
-        deps: [if (platformImport.isNotEmpty) 'feature_auth'],
-      ),
-      'platform/infra/network/lib/net.dart': 'final a = 1;\n$platformImport',
-      'modules/auth/domain/pubspec.yaml': pubspec(
-        'domain_auth',
-        deps: ['domain_core'],
-      ),
-      'modules/auth/domain/lib/auth.dart':
-          "import 'package:domain_core/domain_core.dart';\n",
-      'modules/auth/feature/pubspec.yaml': pubspec(
-        'feature_auth',
-        deps: ['domain_auth'],
-      ),
-      'modules/auth/feature/lib/auth_page.dart':
-          "import 'package:domain_auth/domain_auth.dart';\n",
-      'apps/demo/app_manifest.yaml': 'app:\n  id: demo\n',
-      'apps/demo/pubspec.yaml': pubspec('demo_app', deps: ['feature_auth']),
-      'apps/demo/lib/di/injection.dart':
-          "import 'package:feature_auth/feature_auth.dart';\n",
-    };
-
-    const bad = "import 'package:feature_auth/feature_auth.dart';\n";
-
-    for (final nested in [
-      'modules/repo',
-      'gen/repo',
-      'generated/repo',
-      'platform/repo',
-      'apps/modules/gen/generated/repo',
-    ]) {
-      test('a clean tree stays clean under $nested/', () async {
-        final ws = TempWorkspace.create(tree(), nestedUnder: nested);
-        final run = await tool.run(const [], workingDirectory: ws.root);
-        expect(run, exitsWith(0));
-        expect(run.output, contains('All architecture rules hold'));
-      });
-
-      test(
-        'a platform -> feature import is still found under $nested/',
-        () async {
-          final ws = TempWorkspace.create(
-            tree(platformImport: bad),
-            nestedUnder: nested,
-          );
-          final run = await tool.run(const [], workingDirectory: ws.root);
-          expectViolation(run, 'R1', 'platform/infra/network/lib/net.dart:2');
-          // The generated-file test reads the path below the package, so the
-          // hand-written file is scanned: R5 sees the undeclared import too.
-          expect(run.output, isNot(contains('R16 — ')));
-        },
-      );
-
-      test('the other source rules still fire under $nested/', () async {
-        final ws = TempWorkspace.create({
-          ...tree(),
-          'platform/infra/network/lib/p.dart':
-              'final a = 16.w;\nfinal b = getIt<AuthNavigator>();\n'
-              'void f() { debugPrint("x"); }\n',
-        }, nestedUnder: nested);
-        final run = await tool.run(const [], workingDirectory: ws.root);
-        expect(run, exitsWith(1));
-        expect(run.output, contains('R7 — '));
-        expect(run.output, contains('R19 — '));
-        expect(run.output, contains('platform/infra/network/lib/p.dart:1'));
-      });
-    }
-  });
-
-  group('edges are classified by workspace location, not by name prefix', () {
-    test('hosted packages named like a layer are third-party code', () async {
-      final run = await check({
-        'platform/ui/kit/pubspec.yaml': pubspec(
-          'core_kit',
-          deps: ['data_table_2', 'feature_discovery', 'domain_driven'],
-        ),
-        'platform/ui/kit/lib/k.dart':
-            "import 'package:data_table_2/data_table_2.dart';\n"
-            "import 'package:feature_discovery/feature_discovery.dart';\n",
-        'modules/settings/feature/pubspec.yaml': pubspec(
-          'feature_settings',
-          deps: ['feature_discovery', 'data_table_2'],
-        ),
-        'modules/settings/feature/lib/s.dart':
-            "import 'package:feature_discovery/feature_discovery.dart';\n"
-            "import 'package:data_table_2/data_table_2.dart';\n",
-        'modules/settings/data/pubspec.yaml': pubspec(
-          'data_settings',
-          deps: ['feature_discovery', 'data_table_2'],
-        ),
-        'modules/settings/domain/pubspec.yaml': pubspec(
-          'domain_settings',
-          deps: ['core_extension'],
-        ),
-        'modules/settings/api/pubspec.yaml': pubspec(
-          'settings_api',
-          deps: ['feature_discovery'],
-        ),
-      });
-      for (final rule in ['R1', 'R2', 'R3']) {
-        expect(run.output, isNot(contains('$rule — ')), reason: rule);
-      }
-    });
-
-    test(
-      'a workspace package is judged by its folder even when mis-named',
-      () async {
-        final run = await check({
-          'modules/zed/domain/pubspec.yaml': pubspec('zed_domain'),
-          'modules/zed/domain/lib/z.dart':
-              "import 'package:flutter/material.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/zed/domain/lib/z.dart:1');
-        expect(run.output, contains('must be named `domain_zed`'));
-      },
-    );
-
-    test(
-      'a mis-named feature and data package still get the R3 line',
-      () async {
-        final run = await check({
-          'modules/other/feature/pubspec.yaml': pubspec('feature_other'),
-          'modules/other/data/pubspec.yaml': pubspec('data_other'),
-          'modules/zed/feature/pubspec.yaml': pubspec(
-            'zed_feature',
-            deps: ['feature_other', 'data_other'],
-          ),
-          'modules/zed/feature/lib/z.dart':
-              "import 'package:feature_other/feature_other.dart';\n",
-          'modules/zed/data/pubspec.yaml': pubspec(
-            'zed_data',
-            deps: ['feature_other'],
-          ),
-        });
-        expectViolation(run, 'R3', 'modules/zed/feature/lib/z.dart:1');
-        expect(run.output, contains('imports another feature `feature_other`'));
-        expect(run.output, contains('declares data package `data_other`'));
-        expect(run.output, contains('`zed_data` declares feature'));
-        // Not "platform must not reach modules": they are not platform.
-        expect(run.output, isNot(contains('core package `zed_')));
-        expect(run.output, contains('must be named `feature_zed`'));
-        expect(run.output, contains('must be named `data_zed`'));
-      },
-    );
-
-    test('the right names pass the naming check', () async {
-      final run = await check({
-        'modules/zed/domain/pubspec.yaml': pubspec('domain_zed'),
-        'modules/zed/data/pubspec.yaml': pubspec('data_zed'),
-        'modules/zed/feature/pubspec.yaml': pubspec('feature_zed'),
-        'modules/zed/api/pubspec.yaml': pubspec('zed_api'),
-        'modules/zed/shared/pubspec.yaml': pubspec('anything_goes'),
-      });
-      expectClean(run, 'R3');
-    });
-
-    test('R10 sees a custom package under modules/, R1 too', () async {
-      final run = await check({
-        'modules/zed/shared/pubspec.yaml': pubspec('zed_shared'),
-        'platform/infra/foo/pubspec.yaml': pubspec(
-          'core_foo',
-          deps: ['zed_shared'],
-        ),
-        'platform/infra/foo/lib/f.dart':
-            "import 'package:zed_shared/zed_shared.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/infra/foo/lib/f.dart:1');
-    });
-
-    test("a feature or data package reaching another module's domain fails, "
-        'its own passes', () async {
-      final run = await check({
-        'modules/cache/domain/pubspec.yaml': pubspec('domain_cache'),
-        'modules/settings/domain/pubspec.yaml': pubspec('domain_settings'),
-        'modules/settings/feature/pubspec.yaml': pubspec(
-          'feature_settings',
-          deps: ['domain_settings', 'domain_cache'],
-        ),
-        'modules/settings/feature/lib/s.dart':
-            "import 'package:domain_settings/domain_settings.dart';\n"
-            "import 'package:domain_cache/domain_cache.dart';\n",
-        'modules/settings/data/pubspec.yaml': pubspec(
-          'data_settings',
-          deps: ['domain_settings', 'domain_cache'],
-        ),
-      });
-      expectViolation(run, 'R3', 'modules/settings/feature/lib/s.dart:2');
-      expect(run.output, isNot(contains('lib/s.dart:1\n')));
-      expect(
-        run.output,
-        contains("`feature_settings` imports another module's domain package"),
-      );
-      expect(
-        run.output,
-        contains("`data_settings` declares another module's domain package"),
-      );
-    });
-
-    test("another module's API is for features only, not for data", () async {
-      final run = await check({
-        'modules/auth/api/pubspec.yaml': pubspec('auth_api'),
-        'modules/settings/feature/pubspec.yaml': pubspec(
-          'feature_settings',
-          deps: ['auth_api'],
-        ),
-        'modules/settings/data/pubspec.yaml': pubspec(
-          'data_settings',
-          deps: ['auth_api'],
-        ),
-      });
-      expectViolation(run, 'R3', 'modules/settings/data/pubspec.yaml');
-      expect(run.output, contains("another module's API package `auth_api`"));
-      expect(run.output, isNot(contains('`feature_settings` declares')));
-    });
-  });
-
-  group('dev dependencies and test imports are edges too', () {
-    test('a platform package declaring or testing a module fails', () async {
-      final run = await check({
-        'modules/auth/feature/pubspec.yaml': pubspec('feature_auth'),
-        'modules/auth/data/pubspec.yaml': pubspec('data_auth'),
-        'platform/infra/network/pubspec.yaml': pubspec(
-          'core_network',
-          devDeps: ['feature_auth', 'data_auth'],
-        ),
-        'platform/infra/network/test/x_test.dart':
-            "import 'package:feature_auth/feature_auth.dart';\n",
-        'platform/infra/network/integration_test/y_test.dart':
-            "import 'package:data_auth/data_auth.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/infra/network/pubspec.yaml');
-      expect(run.output, contains('declares under `dev_dependencies:`'));
-      expect(run.output, contains('platform/infra/network/test/x_test.dart:1'));
-      expect(
-        run.output,
-        contains('platform/infra/network/integration_test/y_test.dart:1'),
-      );
-    });
-
-    test(
-      'platform -> platform dev dependencies and tests stay exempt (R11)',
-      () async {
-        final run = await check({
-          'platform/infra/storage/pubspec.yaml': pubspec('core_storage'),
-          'platform/shell/app_shell/pubspec.yaml': pubspec(
-            'platform_app_shell',
-            devDeps: ['core_storage'],
-          ),
-          'platform/shell/app_shell/test/a_test.dart':
-              "import 'package:core_storage/core_storage.dart';\n",
-          'platform/infra/network/pubspec.yaml': pubspec(
-            'core_network',
-            devDeps: ['core_storage'],
-          ),
-        });
-        expectClean(run, 'R1');
-        expectClean(run, 'R11');
-      },
-    );
-
-    test('a feature or data package declaring or testing the wrong module '
-        'fails', () async {
-      final run = await check({
-        'modules/home/feature/pubspec.yaml': pubspec('feature_home'),
-        'modules/cache/data/pubspec.yaml': pubspec('data_cache'),
-        'modules/settings/feature/pubspec.yaml': pubspec(
-          'feature_settings',
-          devDeps: ['feature_home'],
-        ),
-        'modules/settings/feature/test/s_test.dart':
-            "import 'package:feature_home/feature_home.dart';\n",
-        'modules/auth/data/pubspec.yaml': pubspec(
-          'data_auth',
-          devDeps: ['data_cache'],
-        ),
-        'modules/auth/data/test/a_test.dart':
-            "import 'package:data_cache/data_cache.dart';\n",
-      });
-      expectViolation(run, 'R3', 'modules/settings/feature/pubspec.yaml');
-      expect(
-        run.output,
-        contains('modules/settings/feature/test/s_test.dart:1'),
-      );
-      expect(run.output, contains('modules/auth/data/pubspec.yaml'));
-      expect(run.output, contains('modules/auth/data/test/a_test.dart:1'));
-    });
-
-    test('an API package with a dev dependency on a feature fails', () async {
-      final run = await check({
-        'modules/auth/feature/pubspec.yaml': pubspec('feature_auth'),
-        'modules/auth/api/pubspec.yaml': pubspec(
-          'auth_api',
-          devDeps: ['feature_auth'],
-        ),
-      });
-      expectViolation(run, 'R3', 'modules/auth/api/pubspec.yaml');
-    });
-
-    test(
-      'a pure-Dart tier with a Flutter test dependency fails (R2, R9)',
-      () async {
-        final run = await check({
-          'modules/x/domain/pubspec.yaml': pubspec(
-            'domain_x',
-            devDeps: ['flutter_test'],
-          ),
-          'modules/x/domain/test/x_test.dart':
-              "import 'package:flutter_test/flutter_test.dart';\n",
-          'platform/foundation/kernel/pubspec.yaml': pubspec(
-            'platform_kernel',
-            devDeps: ['flutter_test'],
-          ),
-          'platform/foundation/kernel/test/k_test.dart':
-              "import 'package:flutter_test/flutter_test.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/pubspec.yaml');
-        expect(run.output, contains('R9 — '));
-        expect(run.output, contains('platform/foundation/kernel/pubspec.yaml'));
-        expect(
-          run.output,
-          contains('platform/foundation/kernel/test/k_test.dart:1'),
-        );
-      },
-    );
-
-    test(
-      'a test importing its own package or a pure-Dart one passes',
-      () async {
-        final run = await check({
-          'modules/x/domain/pubspec.yaml': pubspec(
-            'domain_x',
-            devDeps: ['test'],
-          ),
-          'modules/x/domain/test/x_test.dart':
-              "import 'package:test/test.dart';\n"
-              "import 'package:domain_x/domain_x.dart';\n",
-        });
-        expectClean(run, 'R2');
-      },
-    );
-  });
-
-  group('imports are read from the lexer, not a line regex', () {
-    /// A feature that must not import `feature_b`, written every way.
-    Future<ToolRun> featureWith(String source) => check({
-      'modules/b/feature/pubspec.yaml': pubspec('feature_b'),
-      'modules/a/feature/pubspec.yaml': pubspec(
-        'feature_a',
-        deps: ['feature_b'],
-      ),
-      'modules/a/feature/lib/a.dart': source,
-    });
-
-    for (final entry in {
-      'no space after import': "import'package:feature_b/feature_b.dart';\n",
-      'a second directive on the line':
-          "import 'dart:async'; import 'package:feature_b/feature_b.dart';\n",
-      'a conditional configuration':
-          "import 'stub.dart' if (dart.library.io) "
-          "'package:feature_b/feature_b.dart';\n",
-      'a second conditional configuration':
-          "import 'stub.dart' if (dart.library.io) 'io.dart' "
-          "if (dart.library.html) 'package:feature_b/feature_b.dart';\n",
-      'an export': "export 'package:feature_b/feature_b.dart';\n",
-      'a wrapped show clause':
-          "import 'package:feature_b/feature_b.dart'\n    show B;\n",
-      'a directive after a block comment':
-          "/* x */ import 'package:feature_b/feature_b.dart';\n",
-    }.entries) {
-      test('${entry.key} is found (R3 imports)', () async {
-        final run = await featureWith(entry.value);
-        expectViolation(run, 'R3', 'modules/a/feature/lib/a.dart:1');
-        expect(run.output, contains('`feature_a` imports another feature'));
-      });
-    }
-
-    test(
-      'a conditional configuration naming flutter fails in the domain',
-      () async {
-        final run = await check({
-          'modules/x/domain/pubspec.yaml': pubspec('domain_x'),
-          'modules/x/domain/lib/x.dart': "import 'stub.dart' if (dart.library.ui) 'package:flutter/material.dart';\n",
-        });
-        expectViolation(run, 'R2', 'modules/x/domain/lib/x.dart:1');
-      },
-    );
-
-    test('and the kernel', () async {
-      final run = await check({
-        'platform/foundation/kernel/pubspec.yaml': pubspec('platform_kernel'),
-        'platform/foundation/kernel/lib/k.dart': "import 'stub.dart' if (dart.library.html) 'package:dio/dio.dart';\n",
-      });
-      expectViolation(run, 'R9', 'platform/foundation/kernel/lib/k.dart:1');
-    });
-
-    for (final entry in {
-      'a block comment': "/*\nimport 'package:feature_b/feature_b.dart';\n*/\n",
-      'a triple-quoted string':
-          "const t = '''\nimport 'package:feature_b/feature_b.dart';\n''';\n",
-      'a doc comment':
-          "/// import 'package:feature_b/feature_b.dart';\nconst a = 1;\n",
-      'a line comment': "// import 'package:feature_b/feature_b.dart';\n",
-      'a string': "const s = \"import 'package:feature_b/feature_b.dart';\";\n",
-    }.entries) {
-      test('${entry.key} is not an import', () async {
-        final run = await check({
-          'modules/b/feature/pubspec.yaml': pubspec('feature_b'),
-          'modules/a/feature/pubspec.yaml': pubspec('feature_a'),
-          'modules/a/feature/lib/a.dart': entry.value,
-        });
-        expectClean(run, 'R3');
-        expect(run.output, isNot(contains('R5 — ')));
-      });
-    }
   });
 
   group('R19 and R20 read apps too', () {
@@ -3165,114 +1924,6 @@ void main() {
             'final l = Size.zero;\n',
       });
       expectClean(run, 'R20');
-    });
-  });
-
-  group('R3 / R8 module API packages', () {
-    /// Module `a` publishes `ANavigator` through `a_api` and implements it
-    /// in `feature_a`; module `b`'s feature consumes it.
-    Map<String, String> apiFixture({
-      String apiImport = '',
-      List<String> apiDeps = const ['flutter', 'core_di'],
-      String consumerLookup = 'final nav = getItOrNull<ANavigator>();',
-    }) => {
-      'platform/foundation/contracts/pubspec.yaml': pubspec('core_di'),
-      'platform/ui/ui_kit/pubspec.yaml': pubspec('core_ui_kit'),
-      'modules/a/api/pubspec.yaml': pubspec('a_api', deps: apiDeps),
-      'modules/a/api/lib/a_api.dart':
-          "import 'package:flutter/widgets.dart';\n"
-          '$apiImport'
-          'abstract class ANavigator {\n'
-          '  void toA(BuildContext context);\n'
-          '}\n',
-      'modules/a/domain/pubspec.yaml': pubspec('domain_a'),
-      'modules/a/feature/pubspec.yaml': pubspec(
-        'feature_a',
-        deps: ['a_api'],
-      ),
-      'modules/a/feature/lib/a.dart':
-          "import 'package:a_api/a_api.dart';\n"
-          'class ANavigatorImpl implements ANavigator {}\n',
-      'modules/b/api/pubspec.yaml': pubspec('b_api'),
-      'modules/b/feature/pubspec.yaml': pubspec(
-        'feature_b',
-        deps: ['a_api', 'core_di'],
-      ),
-      'modules/b/feature/lib/b.dart':
-          "import 'package:a_api/a_api.dart';\n"
-          "import 'package:core_di/core_di.dart';\n"
-          '$consumerLookup\n',
-    };
-
-    test("a feature using another module's API optionally passes", () async {
-      final run = await check(apiFixture());
-      expectClean(run, 'R3');
-      expect(run.output, isNot(contains('R8 — ')));
-    });
-
-    test('an API package importing its own domain fails', () async {
-      final run = await check(
-        apiFixture(
-          apiImport: "import 'package:domain_a/domain_a.dart';\n",
-          apiDeps: ['flutter', 'domain_a'],
-        ),
-      );
-      expectViolation(run, 'R3', 'modules/a/api/lib/a_api.dart:2');
-      expect(run.output, contains('(a module package)'));
-      expect(run.output, contains('modules/a/api/pubspec.yaml'));
-    });
-
-    test("an API package importing another module's API fails", () async {
-      final run = await check(
-        apiFixture(
-          apiImport: "import 'package:b_api/b_api.dart';\n",
-          apiDeps: ['flutter', 'b_api'],
-        ),
-      );
-      expectViolation(run, 'R3', 'modules/a/api/lib/a_api.dart:2');
-      expect(run.output, contains("(another module's API)"));
-    });
-
-    test(
-      'an API package declaring a non-foundation platform package fails',
-      () async {
-        final run = await check(
-          apiFixture(apiDeps: ['flutter', 'core_ui_kit']),
-        );
-        expectViolation(run, 'R3', 'modules/a/api/pubspec.yaml');
-        expect(run.output, contains('(platform/ui)'));
-      },
-    );
-
-    test('a throwing lookup of an API type outside its module fails', () async {
-      final run = await check(
-        apiFixture(consumerLookup: 'final nav = getIt<ANavigator>();'),
-      );
-      expectViolation(run, 'R8', 'modules/b/feature/lib/b.dart:3');
-      expect(run.output, contains('modules/a'));
-    });
-
-    test('a platform package importing an API package fails (R1)', () async {
-      final run = await check({
-        ...apiFixture(),
-        'platform/shell/app_shell/pubspec.yaml': pubspec(
-          'platform_app_shell',
-          deps: ['a_api'],
-        ),
-        'platform/shell/app_shell/lib/shell.dart':
-            "import 'package:a_api/a_api.dart';\n",
-      });
-      expectViolation(run, 'R1', 'platform/shell/app_shell/lib/shell.dart:1');
-    });
-
-    test('an app file importing an API package fails (R10)', () async {
-      final run = await check({
-        ...apiFixture(),
-        'apps/demo/app_manifest.yaml': 'app:\n  id: demo\n',
-        'apps/demo/pubspec.yaml': pubspec('demo_app', deps: ['a_api']),
-        'apps/demo/lib/main.dart': "import 'package:a_api/a_api.dart';\n",
-      });
-      expectViolation(run, 'R10', 'apps/demo/lib/main.dart:1');
     });
   });
 }

@@ -9,15 +9,15 @@ dependencies:
   #
   # No `equatable`: every value type here is Freezed, which generates `==` and
   # `hashCode` itself. The pin sat in this file with no package declaring it.
-  flutter_bloc: "^9.1.1"
-  provider: "^6.1.5+1"
+  flutter_bloc: "^9.1.3"
+  provider: "^6.1.6"
 
   # Dependency Injection
-  get_it: "^9.2.1"
+  get_it: "^9.3.0"
   injectable: "^3.0.0"
 
   # Networking & HTTP client
-  dio: "^5.11.0"
+  dio: "^5.11.1"
   # >= 2.0.0, the security release: every redirect hop is pin-checked (an HTTPS -> HTTP redirect is refused, not
   # sent in cleartext) and an empty pin list throws instead of pinning nothing. Below 1.1.0 the client recurses as
   # the global HttpOverrides, and core_common no longer guards against that. Needs Flutter 3.41, Android minSdk 24
@@ -26,8 +26,8 @@ dependencies:
   retrofit: "^4.10.0"
 
   # Navigation & Routing
-  go_router: "^18.0.0"
-  app_links: "^7.2.1"
+  go_router: "^18.2.1"
+  app_links: "^7.2.2"
 
   # Code Generation Annotations
   freezed_annotation: "^3.1.0"
@@ -40,25 +40,25 @@ dependencies:
   # them. A catalog entry nothing declares is a version this repo claims to
   # manage and never resolves — `check_outdated.dart` reports on it forever.
   # Add the pin back alongside the dependency, not ahead of it.
-  firebase_core: "^5.1.0"
-  firebase_messaging: "^17.0.1"
-  flutter_local_notifications: "^23.0.0"
+  firebase_core: "^5.3.0"
+  firebase_messaging: "^17.2.0"
+  flutter_local_notifications: "^23.1.0"
 
   # Media & Image Processing
-  cached_network_image_ce: "^4.10.0"
+  cached_network_image_ce: "^4.14.0"
 
   # App Info
-  package_info_plus: "^10.2.1"
+  package_info_plus: "^10.2.2"
 
   # UI Components & Styling
-  material_ui: "^1.1.1"
-  cupertino_ui: "^1.0.2"
+  material_ui: "^1.14.0"
+  cupertino_ui: "^1.1.8"
   flutter_native_splash: "^2.4.8"
-  flutter_svg: "^2.3.0"
+  flutter_svg: "^2.6.0"
 
   # Utilities
   email_validator: "^3.0.0"
-  internet_connection_checker_plus: "^3.1.1"
+  internet_connection_checker_plus: "^3.1.3"
   dynamic_logger: "^0.5.0"
   intl: "^0.20.3"
   path: "^1.9.1"
@@ -67,40 +67,40 @@ dependencies:
   # CLI tools (tools/, core_tools): the repo's own gates and generators
   args: "^2.7.0"
   # tools: sha256 of sqlite3.wasm (composer runners)
-  crypto: "^3.0.7"
-  glob: "^2.1.3"
-  http: "^1.6.0"
-  mustache_template: "^2.0.5"
-  yaml: "^3.1.3"
+  crypto: "^3.0.8"
+  glob: "^2.2.0"
+  http: "^1.7.0"
+  mustache_template: "^2.0.6"
+  yaml: "^3.1.4"
 
   # Local Storage (Key-Value / Secure)
   encrypt: "^5.0.3"
   flutter_secure_storage: "11.2.0"
-  shared_preferences: "^2.5.5"
+  shared_preferences: "^2.5.6"
 
   # Local Database (Drift + SQLite)
-  drift: "^2.34.3"
-  sqlite3: "^3.6.0"   # core_database: per-connection setup for the read pool
+  drift: "^2.36.0"
+  sqlite3: "^3.9.3"   # core_database: per-connection setup for the read pool
 
 dev_dependencies:
   # Build Runner & Code Generators
-  build_runner: "^2.16.0"
-  freezed: "^4.0.1"
-  go_router_builder: "^4.4.0"
-  injectable_generator: "^3.1.3"
-  json_serializable: "^6.14.1"
-  retrofit_generator: "^10.2.8"
-  drift_dev: "^2.34.5"
-  flutter_gen_runner: "^5.15.0"
+  build_runner: "^2.16.2" # 2.17 needs build 5; injectable_generator 3.1.4 (latest) still needs build 4
+  freezed: "^4.0.3"
+  go_router_builder: "^4.5.4"
+  injectable_generator: "^3.1.4"
+  json_serializable: "^6.15.2"
+  retrofit_generator: "^10.3.4"
+  drift_dev: "^2.36.0"
+  flutter_gen_runner: "^5.15.1"
   flutter_lints: "^6.0.0"
 
   # Testing — `package:test` for pure-Dart packages (tools/, domain_core);
   # Flutter packages use the SDK's `flutter_test` instead. The exact version
   # must agree with the `test_api` that `flutter_test` pins.
-  test: "^1.31.1"
+  test: "^1.32.0" # the Flutter SDK pins test_api 0.7.14; test 1.33+ needs a newer one
   # `setupFirebaseCoreMocks()` (its `test.dart`) for apps/mobile's DI smoke
   # test. Bump it together with `firebase_core`, whose interface it is.
-  firebase_core_platform_interface: "^8.1.1"
+  firebase_core_platform_interface: "^8.2.0"
 
   # Release Tooling
   icons_launcher: "^3.1.0"

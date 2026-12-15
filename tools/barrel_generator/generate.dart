@@ -11,7 +11,7 @@ Usage: dart tools/barrel_generator/generate.dart <package>/lib
 Writes the package's one barrel, lib/<package_name>.dart: an `export` of every
 Dart file under lib/, sorted, then runs `dart format` on it.
 
-  dart tools/barrel_generator/generate.dart modules/<module>/<layer>/lib
+  dart tools/barrel_generator/generate.dart platform/<group>/<package>/lib
 
 There is exactly one barrel per package. A directory barrel is deleted: a
 file holding nothing but `export` lines of files in the same package, with or

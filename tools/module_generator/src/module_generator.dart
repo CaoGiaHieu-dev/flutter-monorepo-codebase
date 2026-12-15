@@ -142,7 +142,7 @@ Map<String, String> moduleFiles(ModuleRequest request) {
     'domain/repository.dart':
         'lib/src/domain/repositories/i_${n}_repository.dart',
     'data/repository_impl.dart':
-        'lib/src/data/repositories/${n}_repository_impl.dart',
+        'lib/src/data/repositories_impl/${n}_repository_impl.dart',
     if (request.hasUi) ...{
       'feature/localization/l10n.yaml': 'l10n.yaml',
       'feature/localization/en.arb': 'assets/language/en.arb',

@@ -1,75 +1,56 @@
-<!-- translated-from: docs/en/guides/02_new_domain_data.md@37796af -->
-# Hướng dẫn: Tạo package Domain + Data
+# Hướng dẫn: Thêm Domain và Data vào một module
 
 ## Mục tiêu
 
-Bạn thêm một năng lực nghiệp vụ — ví dụ xuyên suốt là `payment`. Bạn có `domain_payment` (luật nghiệp vụ thuần) và `data_payment` (phần hiện thực nói chuyện với thế giới bên ngoài). Cuối cùng, một feature gọi được use case, đứng sau là một repository biến mọi lỗi thành `Result`. Không có `throw` nào lọt lên tới UI.
+Bạn thêm một năng lực nghiệp vụ vào một module — ví dụ xuyên suốt là `payment`. Bạn viết domain (luật nghiệp vụ thuần) và lớp data (code nói chuyện với thế giới bên ngoài) bên trong `lib/src/domain/` và `lib/src/data/` của module. Xong bước cuối, một màn hình gọi được một use case, dựa trên một repository biến mọi lỗi thành `Result`. Không có `throw` nào lọt tới UI.
 
 ## Điều kiện cần
 
-- Môi trường đã cài đặt xong — [`../getting-started/01_setup.md`](../getting-started/01_setup.md). Tutorial dựng một lát cắt nhỏ như thế này, từ đầu tới cuối: [`../getting-started/04_first_feature_tutorial.md`](../getting-started/04_first_feature_tutorial.md).
-- Hai tầng này dùng để làm gì, và được import những gì — [`../architecture/03_domain.md`](../architecture/03_domain.md), [`../architecture/04_data.md`](../architecture/04_data.md).
+- Môi trường đã chạy được — [`../getting-started/01_setup.md`](../getting-started/01_setup.md). Tutorial dựng một lát cắt nhỏ giống thế này: [`../getting-started/04_first_feature_tutorial.md`](../getting-started/04_first_feature_tutorial.md).
+- Hai lớp dùng để làm gì và được import gì — [`../architecture/03_domain.md`](../architecture/03_domain.md), [`../architecture/04_data.md`](../architecture/04_data.md).
 
 ---
 
-## 1. Sinh cả hai package
+## 1. Bắt đầu từ module
+
+Một module chỉ có một package, nên không có gì riêng để sinh cho domain và data. Mọi module được sinh đều đã có sẵn hai thư mục, mỗi thư mục một stub:
 
 ```bash
-dart tools/module_generator/generate.dart 2 payment   # domain_payment
-dart tools/module_generator/generate.dart 3 payment   # data_payment
+dart tools/module_generator/generate.dart payment          # module có màn hình
+dart tools/module_generator/generate.dart payment --no-ui  # chỉ domain + data
 ```
 
-> [!NOTE]
-> Với loại `2` và `3`, generator tạo thư mục, `pubspec.yaml`, `lib/di/module.dart` và **mỗi
-> package một stub**: `IPaymentRepository` trong `domain/lib/src/repositories/` và
-> `PaymentRepositoryImpl extends BaseRepository` trong `data/lib/src/repositories_impl/`, cả hai
-> có một method giữ chỗ `ping()`. Hãy sinh domain **trước**: package data khi đó phụ thuộc
-> `domain_payment` và đăng ký `@LazySingleton(as: IPaymentRepository)`. Thay `ping()` bằng các
-> thao tác thật ở §5 (interface repository) và §9 (RepositoryImpl) bên dưới — mọi class khác bạn
-> viết tay. Mỗi lần chạy còn ghép package vào app (`composer sync`), phân giải dependency, chạy
-> `build_runner` và ghi barrel của package, như với feature
-> ([`01_new_feature.md`](01_new_feature.md) § 2). Xem nhánh `ModuleType.domain` / `ModuleType.data` trong
-> [`tools/module_generator/generate.dart`](../../../tools/module_generator/generate.dart).
+- `lib/src/domain/repositories/i_payment_repository.dart` — `IPaymentRepository` với `ping()` làm chỗ giữ chỗ;
+- `lib/src/data/repositories_impl/payment_repository_impl.dart` — `PaymentRepositoryImpl extends BaseRepository`, đăng ký `@LazySingleton(as: IPaymentRepository)`.
 
-Nó tạo ra:
-
-```
-modules/payment/domain/lib/src/     repositories/
-modules/payment/data/lib/src/       repositories_impl/
-```
-
-Hai thư mục này mỗi bên chứa một stub. Mọi thư mục còn lại bạn tạo cùng với file đầu tiên của nó khi các bước dưới đây đi tới: `entities/`, `params/` và `usecases/` trong package domain; `models/` và `data_sources/{remote,local}/` trong package data; còn `utils/` ở cả hai, cho các hằng số mà package đó sở hữu (RULE-09). Git không theo dõi thư mục rỗng và bước barrel xoá thư mục rỗng, nên một thư mục bạn chưa đặt gì vào đơn giản là không có mặt — kể cả trong bản clone mới.
+Thay `ping()` bằng các thao tác thật (bước 5 và 9). Mọi thư mục khác tạo cùng file đầu tiên của nó: `entities/`, `params/`, `usecases/` ở domain; `models/` và `data_sources/{remote,local}/` ở lớp data; `utils/` cho hằng số mà lớp đó sở hữu (RULE-09).
 
 ## 2. Lên thứ tự xây dựng
 
-Mỗi bước chỉ phụ thuộc các bước phía trên, nên không phải làm lại:
+Mỗi bước chỉ phụ thuộc các bước phía trên:
 
-| # | Tầng | Cái gì | Ở đâu, dưới `modules/` |
+| # | Lớp | Gì | Ở đâu, dưới `modules/<name>/lib/src/` |
 | :-- | :-- | :-- | :-- |
-| 1 | Domain | Entity | `payment/domain/lib/src/entities/` |
-| 2 | Domain | Params | `payment/domain/lib/src/params/` |
-| 3 | Domain | **Interface** repository | `payment/domain/lib/src/repositories/` |
-| 4 | Domain | UseCase | `payment/domain/lib/src/usecases/` |
-| 5 | Data | Model | `payment/data/lib/src/models/` |
-| 6 | Data | DataSource | `payment/data/lib/src/data_sources/{remote,local}/` |
-| 7 | Data | RepositoryImpl | `payment/data/lib/src/repositories_impl/` |
+| 1 | Domain | Entity | `domain/entities/` |
+| 2 | Domain | Params | `domain/params/` |
+| 3 | Domain | Repository interface | `domain/repositories/` |
+| 4 | Domain | UseCase | `domain/usecases/` |
+| 5 | Data | Model | `data/models/` |
+| 6 | Data | DataSource | `data/data_sources/{remote,local}/` |
+| 7 | Data | RepositoryImpl | `data/repositories_impl/` |
 
 > [!CAUTION]
-> Tầng domain là **Dart thuần** (RULE-03). Cấm import `package:flutter/...`, `package:dio/...` hay `package:retrofit/...` ở bất cứ đâu dưới `modules/*/domain/` — và cấm cả mọi package workspace khác ngoài `domain_core` và domain của chính module, tức là loại trừ mọi package `core_*`; `arch_check` R2 đọc import, `dependencies:` và `dev_dependencies:`. Được phép: `dart:*` (trừ các thư viện chỉ có ở engine), `domain_core`, `freezed_annotation`, `json_annotation`, `injectable`.
+> Domain là Dart thuần (RULE-03). Một file dưới `lib/src/domain/` chỉ import file domain của chính nó, `package:platform_core/domain.dart`, các library `dart:` mà VM có, và package không gắn Flutter như `freezed_annotation` và `injectable`. Không Flutter, không `dio`, không `drift`. `arch_check` R2 cưỡng chế điều này. Lớp data không bao giờ import lớp feature, và lớp feature không bao giờ import lớp data (R3).
 
 ## 3. Viết entity
 
-Freezed, bất biến, kèm constructor riêng `const Class._()` để sau này thêm method được. Code thật
-từ
-[`modules/auth/domain/lib/src/entities/user_entity.dart`](../../../modules/auth/domain/lib/src/entities/user_entity.dart):
+Freezed và bất biến, có constructor riêng `const Class._()` để sau này thêm method (RULE-49). Code thật từ [`modules/auth/lib/src/domain/entities/user_entity.dart`](../../../modules/auth/lib/src/domain/entities/user_entity.dart):
 
 ```dart
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'user_entity.freezed.dart';
 
-/// SAMPLE — the user as the auth module models it. No `fromJson`: parsing a
-/// payload is the data layer's job (`UserModel`).
 @freezed
 abstract class UserEntity with _$UserEntity {
   const UserEntity._();
@@ -79,21 +60,13 @@ abstract class UserEntity with _$UserEntity {
 }
 ```
 
-Entity chỉ mang trường **nghiệp vụ** — không `statusCode`, không `message`, không dính gì tới
-tầng truyền tải. Mọi trường bạn thêm vào đều lộ ra cho mọi thứ nhìn thấy entity, nên hợp đồng phiên
-xuyên module mang một `SessionPrincipal` hẹp hơn (`AuthStatusStreamImpl` làm việc thu hẹp đó) thay
-vì chính kiểu này.
+Entity chỉ mang field nghiệp vụ — không `statusCode`, không `message`, không JSON. Parse payload là việc của lớp data.
 
 ## 4. Viết params
 
-Cũng dùng Freezed. Code thật từ
-[`login_params.dart`](../../../modules/auth/domain/lib/src/params/login_params.dart):
+Cũng là Freezed. Code thật từ [`login_params.dart`](../../../modules/auth/lib/src/domain/params/login_params.dart). Dùng `NoParams` từ `platform_core` khi use case không nhận đầu vào.
 
 ```dart
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'login_params.freezed.dart';
-
 @freezed
 abstract class LoginParams with _$LoginParams {
   const factory LoginParams({required String email, required String password}) =
@@ -101,43 +74,29 @@ abstract class LoginParams with _$LoginParams {
 }
 ```
 
-Dùng `NoParams` từ `domain_core` khi use case không cần đầu vào.
+## 5. Khai báo repository interface
 
-## 5. Khai interface repository
-
-Đặt tên file `i_<name>_repository.dart`, class có tiền tố `I` (RULE-78). Mọi method trả `Result<T>`:
+File là `i_<name>_repository.dart` và class có tiền tố `I` (RULE-78). Mọi method trả `Result<T>`:
 
 ```dart
-// modules/payment/domain/lib/src/repositories/i_payment_repository.dart
-import 'package:domain_core/domain_core.dart';
+// modules/payment/lib/src/domain/repositories/i_payment_repository.dart
+import 'package:platform_core/domain.dart';
 
 import '../entities/payment_entity.dart';
 import '../params/charge_params.dart';
 
 abstract class IPaymentRepository {
   Future<Result<PaymentEntity>> charge(ChargeParams params);
-
-  Result<void> clearPendingCharge();
 }
 ```
 
-Interface nằm ở **domain**; implementation nằm ở **data**. Chính phép đảo ngược này giữ cho domain
-sạch khỏi Dio, Firebase và Drift.
+Interface nằm ở domain còn phần cài đặt nằm ở lớp data. Nhờ vậy domain không dính Dio, Firebase hay Drift.
 
 ## 6. Viết use case
 
-`@injectable`, kế thừa `BaseUseCase<KiểuTrảVề, Params>`, trả `Result<T>`. Code thật từ
-[`modules/auth/domain/lib/src/usecases/login_usecase.dart`](../../../modules/auth/domain/lib/src/usecases/login_usecase.dart):
+`@injectable`, kế thừa `BaseUseCase<Return, Params>`, trả `Result<T>`, một thao tác. Code thật từ [`login_usecase.dart`](../../../modules/auth/lib/src/domain/usecases/login_usecase.dart):
 
 ```dart
-import 'package:domain_core/domain_core.dart';
-import 'package:injectable/injectable.dart';
-
-import '../entities/user_entity.dart';
-import '../params/login_params.dart';
-import '../repositories/i_auth_repository.dart';
-
-/// Authenticates a user with email and password.
 @injectable
 class LoginUseCase extends BaseUseCase<UserEntity, LoginParams> {
   LoginUseCase(this._repository);
@@ -150,27 +109,13 @@ class LoginUseCase extends BaseUseCase<UserEntity, LoginParams> {
 }
 ```
 
-`BaseUseCase` là hợp đồng chỉ một method
-([`base_use_case.dart`](../../../platform/layers/domain/lib/src/usecases/base_use_case.dart)) —
-một use case, một thao tác. Phụ thuộc truyền qua constructor; không bao giờ gọi `getIt<T>()` bên
-trong use case.
+Dependency đến qua constructor. Không bao giờ gọi `getIt<T>()` trong use case (RULE-11).
 
 ## 7. Viết model
 
-Freezed + `json_serializable`, `implements BaseModel<Entity>`, kèm mapper `toEntity()`. Code thật
-từ
-[`modules/auth/data/lib/src/models/user_model.dart`](../../../modules/auth/data/lib/src/models/user_model.dart):
+Freezed và `json_serializable`, `implements BaseModel<Entity>`, kèm mapper `toEntity()`. Code thật từ [`user_model.dart`](../../../modules/auth/lib/src/data/models/user_model.dart):
 
 ```dart
-import 'package:data_core/data_core.dart';
-import 'package:domain_auth/domain_auth.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'user_model.freezed.dart';
-part 'user_model.g.dart';
-
-/// The login / refresh payload. `token` is the session credential: it is read
-/// here, handed to the local data source and never reaches [UserEntity].
 @freezed
 abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
   const UserModel._();
@@ -190,84 +135,27 @@ abstract class UserModel with _$UserModel implements BaseModel<UserEntity> {
 }
 ```
 
-Model có hình dạng của payload; `toEntity()` là biên nơi nó được thu hẹp — ở đây `token` bị bỏ, vì credential là thứ tầng truyền tải trả về, không phải một phần của việc user là ai. Tên các trường ở trên khớp với backend nên không có gì để annotate; khi server đánh vần một trường khác đi, thêm `@JsonKey(name: '…')` vào trường đó trong model và entity sẽ không bao giờ thấy tên wire.
+Model có hình dạng của payload. `toEntity()` là nơi nó thu hẹp lại: `token` bị bỏ, vì credential không phải một phần của việc người dùng là ai. Khi server đặt tên field khác, thêm `@JsonKey(name: '…')` chỉ trong model.
 
 ## 8. Viết data source
 
-Thư mục là `data_sources/remote/` (Retrofit) và `data_sources/local/` (storage / DB) —
-**snake_case, số nhiều, tuyệt đối không phải `datasources/`**.
+Thư mục là `data_sources/remote/` (Retrofit) và `data_sources/local/` (storage hoặc database) — không bao giờ `datasources/` (RULE-40).
 
-> [!IMPORTANT]
-> DataSource trả về **Model**, không trả Entity — việc map sang entity là của repository. Nó cũng
-> không được để lộ kiểu *sinh tự động* trong chữ ký hàm: một class row của Drift hay một envelope
-> của Retrofit lọt qua interface sẽ trói mọi bên tiêu thụ vào thư viện đó. Mẫu cache trong
-> `data_cache` cho thấy pattern này — interface chỉ nói bằng `CacheEntryModel` của chính nó, và
-> chuyển đổi row Drift ngay tại biên:
->
-> ```dart
-> abstract class ICacheEntryLocalDataSource {
->   Future<void> save(String key, String value);
->
->   Future<CacheEntryModel?> getEntry(String key);
-> }
-> ```
-
-DataSource để exception nổi lên — repository là nơi duy nhất bắt lỗi.
-
-### Tự sở hữu storage key
-
-Nếu package của bạn lưu dữ liệu key-value, nó tự khai `StorageValue` **của riêng mình** từ
-`StorageManager` được inject. `core_storage` chỉ cấp cơ chế; nó không định nghĩa key nào cả.
-
-Key đặt trong `utils/` — code thật từ
-[`modules/auth/data/lib/src/utils/auth_constants.dart`](../../../modules/auth/data/lib/src/utils/auth_constants.dart),
-file chứa endpoint của package (`AuthApiConstants`) và key của nó trong cùng một file (RULE-09):
+Data source trả Model, không bao giờ Entity, và không bao giờ lộ type được sinh (một Drift row, một Retrofit envelope) trong signature (RULE-41). Sample `cache` minh hoạ:
 
 ```dart
-/// Physical storage keys owned by `data_auth` — no other package reads them.
-class AuthStorageKeys {
-  AuthStorageKeys._();
+abstract class ICacheEntryLocalDataSource {
+  Future<void> save(String key, String value);
 
-  static const String TOKEN = 'token';
+  Future<CacheEntryModel?> getEntry(String key);
 }
 ```
 
-Bên sở hữu dựng giá trị của mình và nạp sẵn lúc khởi động
-([`auth_local_data_source.dart`](../../../modules/auth/data/lib/src/data_sources/local/auth_local_data_source.dart)):
+Data source để exception nổi lên. Chỉ repository mới bắt. Data source lưu một setting key-value theo [`06_storage.md`](06_storage.md); cái dùng SQL theo [`07_database.md`](07_database.md); client Retrofit được dựng trong một `@module` ([`05_di.md`](05_di.md)) và được mô tả ở [`08_networking.md`](08_networking.md).
 
-```dart
-@lazySingleton
-class AuthLocalDataSource {
-  AuthLocalDataSource(this._storageManager);
+## 9. Cài đặt repository
 
-  final StorageManager _storageManager;
-
-  late final _token = StorageValue<String>(
-    _storageManager.getStorage(StorageType.secure),
-    AuthStorageKeys.TOKEN,
-  );
-
-  /// Hydrates the cache from disk at startup, so [getUserToken] is correct from
-  /// the first read.
-  @PostConstruct(preResolve: true)
-  Future<void> initialize() => _token.readFromStorage();
-  // …
-}
-```
-
-Key thứ hai thêm một field `StorageValue` thứ hai, và `initialize()` nạp cả hai bằng `Future.wait`.
-
-> [!CAUTION]
-> Lớp sở hữu storage bắt buộc là **singleton** (`@lazySingleton` / `@singleton`) kèm
-> `@PostConstruct(preResolve: true)`. Nếu đăng ký `@injectable` thì mỗi lần inject sẽ dựng instance
-> mới với **cache trong RAM rỗng** — getter đồng bộ trả `null` dù dữ liệu vẫn nằm trên đĩa. Chi
-> tiết ở [`06_storage.md`](06_storage.md).
-
-## 9. Hiện thực repository
-
-Kế thừa `BaseRepository` từ `data_core` và bọc mọi lời gọi trong `execute()` (bất đồng bộ) hoặc
-`executeSync()` (đồng bộ). Code thật từ
-[`modules/cache/data/lib/src/repositories_impl/cache_entry_repository_impl.dart`](../../../modules/cache/data/lib/src/repositories_impl/cache_entry_repository_impl.dart):
+Kế thừa `BaseRepository` và bọc mọi lời gọi trong `execute()` (async) hoặc `executeSync()`. Code thật từ [`cache_entry_repository_impl.dart`](../../../modules/cache/lib/src/data/repositories_impl/cache_entry_repository_impl.dart):
 
 ```dart
 @LazySingleton(as: ICacheEntryRepository)
@@ -284,159 +172,40 @@ class CacheEntryRepositoryImpl extends BaseRepository
       mapper: (model) => model?.toEntity(),
     );
   }
-
-  @override
-  Future<Result<void>> save(String key, String value) {
-    return execute<void, void>(() => _local.save(key, value));
-  }
 }
 ```
 
-Chú ý hình dạng: data source trả về **model**, và `mapper` chuyển chúng thành entity ngay tại
-biên này. Không tầng nào phía trên nhìn thấy `CacheEntryModel`.
+Data source trả model, và `mapper` biến chúng thành entity tại ranh giới này. Không gì phía trên lớp này thấy model. `execute` còn nhận `successCondition` và `onSuccess`: [`auth_repository_impl.dart`](../../../modules/auth/lib/src/data/repositories_impl/auth_repository_impl.dart) dùng chúng để biến một response 200 có body lỗi thành `Failure` trước khi map.
 
-`execute<R, T>` nhận thao tác thô và một `mapper` tuỳ chọn để chuyển Model → Entity:
-
-```dart
-// modules/auth/data/lib/src/repositories_impl/auth_repository_impl.dart — _authenticate
-return execute<BaseEntity<UserModel>, UserEntity>(
-  request,
-  successCondition: (response) {
-    final user = response.data;
-    return response.isSuccess &&
-        user != null &&
-        (!requiresToken || _hasToken(user));
-  },
-  onSuccess: (response) async {
-    final user = response.data!;
-    if (_hasToken(user)) await _local.saveUserToken(user.token!);
-  },
-  mapper: (response) => response.data!.toEntity(),
-);
-```
-
-Remote data source trả về envelope `BaseEntity<UserModel>`, nên `R` là envelope và `mapper` gỡ nó ra. `successCondition` biến một response 200 có body báo lỗi (hoặc không có `data`) thành `Failure` trước khi `mapper` chạy — đó là lý do dấu `!` an toàn — và `onSuccess` chỉ chạy sau khi nó qua. Một câu trả lời đăng nhập không có token thì không phải một phiên, nên `login` truyền `requiresToken: true` và `successCondition` cho nó thất bại; một lần gia hạn bỏ qua token thì giữ token đã lưu. Một response bị từ chối thất bại với `ErrorCodes.RESPONSE_REJECTED`, mang `message` của envelope; kết quả `null` cho một `T` không nullable thất bại với `ErrorCodes.EMPTY_RESPONSE`.
-
-Cả hai wrapper đều `catch` mọi thứ rồi dồn qua `ErrorHandler.handleError(e)` thành `Failure` — xem
-khối `catch (e)` ngoài cùng của `execute` và của `executeSync` trong
-[`base_repository.dart`](../../../platform/layers/data/lib/src/base_repository.dart).
-
-> [!CAUTION]
-> Dùng `ErrorHandler.handleError(e)`. **Không bao giờ** dùng `AppFailure.fromException()`. Và tuyệt
-> đối không để `throw` nào thoát khỏi tầng data — UI chỉ được nhận `Result`.
+`execute` và `executeSync` bắt mọi thứ rồi đưa qua `ErrorHandler.handleError(e)` ([`base_repository.dart`](../../../platform/core/lib/src/data/base_repository.dart)). Không bao giờ gọi `AppFailure.fromException()` và không bao giờ để `throw` rời lớp data (RULE-42, RULE-43).
 
 > [!WARNING]
-> **`ErrorHandler` hiện chưa có nhánh cho Firebase.** Đọc `ErrorHandler._classify` (nằm sau
-> `handleError`) trong [`error_handler.dart`](../../../platform/foundation/kernel/lib/src/error/error_handler.dart):
-> nó xử lý `AppException`, mọi thứ mà một `ErrorClassifier` đã đăng ký nhận (`DioFailureClassifier`
-> của `core_network` ánh xạ `DioException`), `SocketException`, `HttpException` và `FormatException`
-> — nhưng **không** có `FirebaseException`, `FirebaseAuthException` hay `PlatformException`. Mọi
-> lỗi Firebase vì thế rơi vào nhánh mặc định:
->
-> ```dart
-> return ServerFailure(
->   message: _isDebug ? error.toString() : _unknownMessage, // 'Unknown error occurred'
->   code: ErrorCodes.UNKNOWN, // 9999
-> );
-> ```
->
-> Ở bản release, sai mật khẩu và mất mạng là không phân biệt được — cả hai đều hiện
-> *"Unknown error occurred"*. Nếu package của bạn dùng Firebase, hãy đăng ký một `ErrorClassifier` cho
-> exception của nó (`ErrorHandler.registerClassifier`, từ DI module của package — như cách
-> `DioFailureClassifier` làm) trước khi dựa vào mã lỗi ở UI.
+> `ErrorHandler` biết `AppException`, `SocketException`, `HttpException`, `FormatException` và những gì một `ErrorClassifier` đã đăng ký nhận (`DioFailureClassifier` cho Dio). `FirebaseException` rơi vào failure không xác định, và bản release hiện *"Unknown error occurred"*. Nếu module của bạn dùng Firebase, hãy đăng ký một `ErrorClassifier` từ DI module của nó bằng `ErrorHandler.registerClassifier`.
 
-## 10. Khai dependency và sinh lại code
+## 10. Khai báo dependency và sinh lại
 
-Khai báo dependency tường minh ở cả hai `pubspec.yaml`. Generator đã ghi sẵn bộ khởi đầu —
-`domain_core` và `injectable` cho package domain; `data_core`, `domain_core`, `domain_payment` và
-`injectable` cho package data. Thêm phần còn lại **khi code của bạn bắt đầu import chúng**, không sớm hơn:
-`check_unused_packages` fail khi một dependency được khai mà không import, còn `arch_check` R5
-fail khi một package được import mà không khai. Entity đầu tiên kéo theo `freezed_annotation` (và
-`freezed` dưới `dev_dependencies:`); model đầu tiên kéo thêm `json_annotation` (và
-`json_serializable`). Test của domain chạy trên `package:test` (RULE-03, RULE-60): thêm `test:` dưới
-`dev_dependencies:` của domain cùng với test đầu tiên.
+Module có một `pubspec.yaml`. Generator đã ghi bộ khởi đầu; thêm phần còn lại khi code của bạn bắt đầu import:
 
-```yaml
-# modules/payment/data/pubspec.yaml
-dependencies:
-  data_core:
-    path: ../../../platform/layers/data
-  domain_core:
-    path: ../../../platform/layers/domain
-  domain_payment:
-    path: ../domain
+- `platform_core` — luôn luôn (domain import `domain.dart`, data import `platform_core.dart`);
+- `freezed_annotation` (và `freezed` trong `dev_dependencies:`) cùng entity đầu tiên; `json_annotation` và `json_serializable` cùng model đầu tiên;
+- `platform_infra` cho storage, database hoặc Dio; `drift` / `retrofit` khi data source cần.
 
-  # Add when you write the §8 storage owner (StorageManager, StorageValue):
-  # core_storage:
-  #   path: ../../../platform/infra/storage
-  # Add when you write a Retrofit data source (ApiClient, Dio) — plus `dio:`
-  # and `retrofit:` with an empty value, then run dependency_sync:
-  # core_network:
-  #   path: ../../../platform/infra/network
-```
-
-Danh sách không có `platform_kernel`: `execute()` / `executeSync()` đã đưa mọi lỗi qua
-`ErrorHandler`, nên một repository chỉ dùng chúng thì không bao giờ import kernel. Chỉ khai báo nó khi
-chính code của bạn gọi trực tiếp `ErrorHandler`, `getIt` hay một symbol khác của kernel.
-
-Package workspace là dependency `path:` và không có version. Package bên ngoài (`dio`,
-`retrofit`, `freezed_annotation`, `test`) được ghi với giá trị rỗng — version của nó nằm trong `pubspec_dependencies.yaml`, và
-`dart tools/dependency_sync.dart` sẽ ghi vào.
-
-> [!WARNING]
-> Pub Workspaces dùng chung một `package_config.json`, nên dependency **không khai** vẫn compile
-> được. Nhưng vẫn là sai: package sẽ vỡ ngay khi tách ra, và đồ thị phụ thuộc nói dối. Đặt
-> dependency production vào `dependencies`, không phải `dev_dependencies`. Kiểm tra bằng:
->
-> ```bash
-> dart tools/unused_checker/check_unused_packages.dart
-> ```
+Ghi entry của bên thứ ba với giá trị rỗng và để `dart tools/dependency_sync.dart` điền version từ catalog (RULE-74). Package trong workspace là dependency `path:`. `arch_check` R5 fail với import chưa khai báo, và `check_unused_packages` fail với khai báo không ai import (RULE-06).
 
 Rồi sinh lại:
 
 ```bash
+flutter pub get
 dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/payment/domain/lib
-dart tools/barrel_generator/generate.dart modules/payment/data/lib
 flutter analyze
 ```
 
-## 11. Dùng nó từ một feature
+## 11. Dùng nó từ màn hình
 
-Feature chạm tới nghiệp vụ này qua **use case**, không bao giờ qua `data_payment` — `arch_check`
-R3 cấm feature import package `data_*`. Package data vẫn được đóng gói vào app: mỗi lần chạy
-`generate.dart` đã thêm tầng của nó vào mục của module trong mọi `app_manifest.yaml`
-(`- { id: payment, layers: [feature, data, domain] }` khi đủ cả ba tầng; thứ tự trong
-`layers:` không quan trọng), và DI đăng ký `PaymentRepositoryImpl` dưới dạng `IPaymentRepository`
-từ đó.
-
-**1. Sinh feature** cho cùng module. [`01_new_feature.md`](01_new_feature.md) đi qua một feature
-với tên `profile`; mọi thứ ở đó áp dụng y nguyên khi thay bằng `payment`:
-
-```bash
-dart tools/module_generator/generate.dart 1 payment "" 1 1   # Provider + stack route; "" 2 1 for BLoC
-```
-
-**2. Khai domain** trong `pubspec.yaml` của feature, cạnh những gì generator đã ghi, rồi chạy
-`flutter pub get`. Controller được sinh import `domain_core` cho `Result` giữ chỗ của nó; khi code
-của bạn không còn import nó nữa, hãy bỏ luôn dòng đó, nếu không `check_unused_packages` sẽ fail:
-
-```yaml
-# modules/payment/feature/pubspec.yaml
-dependencies:
-  domain_payment:
-    path: ../domain
-```
-
-**3. Inject use case** qua constructor của controller. Injectable phân giải được vì DI module của
-`domain_payment` đăng ký mọi use case `@injectable` — controller không gọi `getIt`:
+Trong một module, lớp feature chạm tới domain qua use case, không bao giờ qua `src/data/` (R3). Inject use case ở constructor của controller. Injectable resolve nó từ các đăng ký của chính module:
 
 ```dart
-// modules/payment/feature/lib/src/provider/payment_provider.dart
-import 'package:domain_payment/domain_payment.dart';
-import 'package:injectable/injectable.dart';
-import 'package:provider_state_management/provider_state_management.dart';
-
+// modules/payment/lib/src/feature/provider/payment_provider.dart
 @injectable
 class PaymentProvider extends BaseProvider<PaymentEntity> {
   PaymentProvider(this._chargeUseCase);
@@ -449,75 +218,9 @@ class PaymentProvider extends BaseProvider<PaymentEntity> {
 }
 ```
 
-`executeOperation` bóc `Result` và điều khiển các trạng thái loading / error / success. BLoC nhận
-use case theo đúng cách đó (`PaymentBloc(this._chargeUseCase) : super(...)`) và chốt kết quả bằng
-`emitResult` (`BlocResultMixin`); chỉ bloc có state Freezed riêng mới phải tự bóc `Result` — xem
-[`03_state_management.md`](03_state_management.md) § 7.
+Route vẫn tạo controller bằng `getIt<PaymentProvider>()` ([`03_state_management.md`](03_state_management.md)). Sau khi đổi constructor, cập nhật các test được sinh: dựng controller từ use case trên một fake viết tay của `IPaymentRepository` (RULE-61), như [`auth_provider_test.dart`](../../../modules/auth/test/feature/auth_provider_test.dart) làm, và test repository bằng một data source giả.
 
-**4. Cập nhật các test được sinh.** Chúng dựng `PaymentProvider()` (hay `PaymentBloc()`) không
-kèm tham số, nên `flutter analyze` giờ báo lỗi ở cả hai, và test provider được sinh khẳng định
-`initialize()` giữ chỗ mà bước 3 đã thay. Hãy dựng controller từ use case trên một bản giả viết tay
-của `IPaymentRepository` (RULE-61) — như `modules/auth/feature/test/auth_provider_test.dart` — và
-đưa cho test page một controller đã có dữ liệu, vì page chỉ vẽ phần body khi đó:
-
-```dart
-// modules/payment/feature/test/fake_payment_repository.dart
-import 'package:domain_core/domain_core.dart';
-import 'package:domain_payment/domain_payment.dart';
-
-class FakePaymentRepository implements IPaymentRepository {
-  Result<PaymentEntity> chargeResult = const Result.success(
-    PaymentEntity(id: 'p1', amountCents: 500),
-  );
-
-  @override
-  Future<Result<PaymentEntity>> charge(ChargeParams params) async =>
-      chargeResult;
-
-  @override
-  Result<void> clearPendingCharge() => const Result.success();
-}
-```
-
-```dart
-// modules/payment/feature/test/payment_provider_test.dart
-import 'package:domain_payment/domain_payment.dart';
-import 'package:feature_payment/feature_payment.dart';
-import 'package:flutter_test/flutter_test.dart';
-
-import 'fake_payment_repository.dart';
-
-void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('charge settles into success with the payment', () async {
-    final provider = PaymentProvider(ChargeUseCase(FakePaymentRepository()));
-    addTearDown(provider.dispose);
-
-    await provider.charge(const ChargeParams(amountCents: 500));
-
-    expect(provider.isSuccess, isTrue);
-    expect(provider.data?.amountCents, 500);
-  });
-}
-```
-
-Trong `payment_page_test.dart`, tạo provider bằng `PaymentProvider(ChargeUseCase(FakePaymentRepository()))`,
-`await provider.charge(...)` trước khi pump, rồi truyền instance đó cho `ChangeNotifierProvider`. Test page được sinh còn khai báo `_FailingProvider extends PaymentProvider` cho ca load thất bại; giờ nó cũng cần tham số constructor đó, nên cho nó một constructor truyền `ChargeUseCase(FakePaymentRepository())` cho `super` (`initialize()` của chính nó vẫn ép ra lỗi). Hãy giữ ca đó: nó chứng minh một lần load thất bại hiện `somethingWentWrong` chứ không phải diagnostic.
-
-**5. Sinh lại** — constructor của controller đổi thì phần đăng ký DI của nó cũng đổi:
-
-```bash
-dart run build_runner build --workspace
-dart tools/barrel_generator/generate.dart modules/payment/feature/lib
-flutter analyze
-dart tools/arch_check/check.dart
-dart tools/unused_checker/check_unused_packages.dart
-```
-
-Route vẫn tạo controller đúng như [`01_new_feature.md`](01_new_feature.md) §5 —
-`getIt<PaymentProvider>()` ở tầng route, giờ dựng cả chuỗi: provider ← use case ←
-`IPaymentRepository` ← data source.
+Module khác cần năng lực này thì phụ thuộc `payment` và dùng contract được export từ `lib/payment.dart` ([`10_cross_feature.md`](10_cross_feature.md)). Nó không import được `src/domain/` của bạn.
 
 ---
 
@@ -525,45 +228,40 @@ Route vẫn tạo controller đúng như [`01_new_feature.md`](01_new_feature.md
 
 ```bash
 flutter analyze                                       # No issues found!
-grep -rn "package:flutter" modules/payment/domain/lib # không in gì: domain là Dart thuần
-dart tools/arch_check/check.dart                      # ✅ All architecture rules hold … (R2 domain thuần, R3 không import feature → data, R5 khai đủ dependency)
-dart tools/unused_checker/check_unused_packages.dart  # ✅ Success! No unused packages found …
-cd apps/mobile && flutter test test/di_smoke_test.dart   # build mọi lazy singleton và mọi factory @injectable, nêu tên cái bị lỗi
+dart tools/arch_check/check.dart                      # R2 domain thuần, R3 hướng lớp, R5 dependency khai báo
+dart tools/unused_checker/check_unused_packages.dart  # không có package thừa
+cd modules/payment && flutter test                    # test domain, data và feature
+cd apps/mobile && flutter test test/di_smoke_test.dart   # chuỗi provider <- use case <- repository dựng được
 ```
 
-Smoke test là bằng chứng rằng chuỗi này phân giải được: nó build `PaymentRepositoryImpl` (một lazy singleton) cùng mọi use case và controller `@injectable` từ đồ thị được sinh thật của app, nên một dependency mà không module nào được ghép cung cấp sẽ fail ở đó, kèm tên type. Một factory có `@factoryParam` không nullable thì không build được nếu thiếu màn hình của nó, và được liệt kê trong `_factoriesNeedingArguments` của test kèm lý do.
-
-Test repository bằng một data source giả viết tay (RULE-61), như `notes_repository_impl_test.dart` của tutorial: một test kiểm việc map model thành entity, một test cho data source ném lỗi và repository trả `Failure`.
+Smoke test dựng mọi lazy singleton và mọi factory `@injectable` từ đồ thị thật của app, nên một dependency mà không module nào đã ghép cung cấp sẽ fail ở đó, kèm tên type.
 
 Checklist review:
 
-- [ ] Domain không import Flutter / Dio / Retrofit
-- [ ] Entity dùng Freezed kèm `const Class._()`
-- [ ] Interface repository ở domain, implementation ở data
-- [ ] UseCase là `@injectable`, trả `Result<T>`, nhận dependency qua constructor
-- [ ] Model có `.toEntity()` và `implements BaseModel<E>`
-- [ ] DataSource trả Model, không lộ kiểu được sinh, thư mục là `data_sources/`
-- [ ] RepositoryImpl kế thừa `BaseRepository`, dùng `execute()` / `executeSync()`
-- [ ] Lỗi đi qua `ErrorHandler.handleError` — không `AppFailure.fromException()`, không để `throw` lọt ra
-- [ ] Lớp sở hữu storage là singleton kèm `@PostConstruct(preResolve: true)`, key nằm trong `utils/`
-- [ ] Mọi dependency được khai tường minh và đúng mục
+- [ ] Domain không import Flutter, Dio, Drift hay Retrofit
+- [ ] Entity là Freezed với `const Class._()`
+- [ ] Repository interface ở domain, phần cài đặt ở lớp data
+- [ ] UseCase là `@injectable`, trả `Result<T>`, dependency qua constructor
+- [ ] Model có `toEntity()` và `implements BaseModel<E>`
+- [ ] DataSource trả model, không lộ type được sinh, thư mục là `data_sources/`
+- [ ] RepositoryImpl kế thừa `BaseRepository` và dùng `execute()` / `executeSync()`
+- [ ] Không `AppFailure.fromException()`, không `throw` rời lớp data
+- [ ] Mọi dependency đều khai báo đúng mục
 
 ## Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |:--|:--|:--|
-| `Undefined name 'PaymentEntity'` ở package data hoặc feature | Barrel của domain chưa export file mới | Chạy barrel generator cho `modules/payment/domain/lib` sau `build_runner` (bước 10) |
-| `arch_check` R2 fail | Một file domain hay pubspec của nó nêu Flutter, Dio, Retrofit, một package `core_*` hoặc package workspace nào ngoài `domain_core` và domain của chính nó | Chuyển đoạn code đó sang tầng data hoặc feature (bước 2) |
-| `arch_check` R5 fail, hoặc `check_unused_packages` báo một mục | Một dependency được import mà chưa khai, hoặc khai mà không dùng | Khai nó dưới `dependencies:`, hoặc bỏ nó đi (bước 10) |
-| Một lỗi `401` hay lỗi mạng làm sập màn hình | Có thứ ném lỗi vượt qua repository | Bọc lời gọi trong `execute()` (bước 9) |
-| Bản release hiện *"Unknown error occurred"* cho mọi lỗi Firebase | `ErrorHandler` chưa có nhánh cho Firebase | Đăng ký một `ErrorClassifier` (bước 9) |
-| `IPaymentRepository is not registered` lúc boot | `data_payment` chưa được ghép vào app, hoặc code sinh ra đã cũ | Kiểm tra `layers:` của module trong `app_manifest.yaml`, `composer sync`, rồi `build_runner` |
+| `arch_check` R2 fail | Một file domain import Flutter, Dio, một library `platform_*` khác `domain.dart`, hoặc lớp data | Chuyển code đó sang lớp data hoặc feature (bước 2) |
+| `arch_check` R3 fail | Lớp feature import `src/data/` hoặc ngược lại | Đi qua use case và repository interface (bước 11) |
+| `arch_check` R5 fail, hoặc `check_unused_packages` báo một mục | Dependency được import mà chưa khai báo, hoặc khai báo mà không dùng | Khai báo dưới `dependencies:`, hoặc bỏ đi (bước 10) |
+| Lỗi `401` hay lỗi mạng làm sập màn hình | Có gì đó throw vượt qua repository | Bọc lời gọi trong `execute()` (bước 9) |
+| Bản release hiện *"Unknown error occurred"* với lỗi Firebase | `ErrorHandler` không có nhánh Firebase | Đăng ký một `ErrorClassifier` (bước 9) |
+| `IPaymentRepository is not registered` lúc boot | Module chưa được ghép vào app, hoặc codegen cũ | Kiểm tra `apps/<id>/lib/di/injection.dart` và pubspec của app, rồi `build_runner` ([`05_di.md`](05_di.md)) |
 
 ## Liên quan
 
-- Luật: RULE-03 (domain thuần), RULE-06 (khai dependency), RULE-40 (`data_sources/`), RULE-41 (model, không phải entity), RULE-42 (`execute()`), RULE-43 (`ErrorHandler`), RULE-44 / RULE-45 (sở hữu storage), RULE-49 (entity và use case), RULE-61 (fake viết tay), RULE-78 (tiền tố `I`) — [`../reference/01_rules.md`](../reference/01_rules.md)
-- [`01_new_feature.md`](01_new_feature.md) — toàn bộ phía feature (route, đa ngôn ngữ, navigator)
-- [`06_storage.md`](06_storage.md) — lưu trữ key-value chi tiết
-- [`07_database.md`](07_database.md) — dữ liệu quan hệ với Drift
-- [`08_networking.md`](08_networking.md) — Dio, Retrofit, interceptor
+- Luật: RULE-03 (domain thuần), RULE-06 (dependency khai báo), RULE-40 (`data_sources/`), RULE-41 (model, không phải entity), RULE-42 (`execute()`), RULE-43 (`ErrorHandler`), RULE-49 (entity và use case), RULE-61 (fake viết tay), RULE-78 (tiền tố `I`) — [`../reference/01_rules.md`](../reference/01_rules.md)
+- [`01_new_feature.md`](01_new_feature.md) — phía màn hình của một module
+- [`06_storage.md`](06_storage.md) · [`07_database.md`](07_database.md) · [`08_networking.md`](08_networking.md)
 - [`../architecture/03_domain.md`](../architecture/03_domain.md) · [`../architecture/04_data.md`](../architecture/04_data.md)

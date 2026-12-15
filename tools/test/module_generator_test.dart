@@ -138,7 +138,7 @@ const _modulesAfter = [
           'lib/di/module.dart',
           'lib/src/api/navigators/notes_navigator.dart',
           'lib/src/domain/repositories/i_notes_repository.dart',
-          'lib/src/data/repositories/notes_repository_impl.dart',
+          'lib/src/data/repositories_impl/notes_repository_impl.dart',
           'lib/src/feature/provider/notes_provider.dart',
           'lib/src/feature/routing/notes_feature_route_module.dart',
           'lib/src/feature/routing/notes_navigator_impl.dart',

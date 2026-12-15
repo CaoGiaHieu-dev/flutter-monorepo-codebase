@@ -18,7 +18,7 @@ file holding nothing but `export` lines of files in the same package, with or
 without the auto-generated header (an older generator wrote them; so does a
 hand). One that has the header and also holds code keeps the code and loses the
 exports. A file that re-exports ANOTHER package (`export 'package:x/x.dart';`,
-a regular source file, like core_common's kernel.dart) is not a directory
+a regular source file, like platform_core's kernel.dart) is not a directory
 barrel: it stays and is exported like any file.
 Every `export` directive in the package barrel is replaced, however it is
 written (single or double quotes, `export'x'`, a `show` / `hide` clause across

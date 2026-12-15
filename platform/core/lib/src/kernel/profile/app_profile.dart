@@ -162,7 +162,7 @@ final class AppProfile {
                 'certificates.',
             action:
                 'Decide it in `sslPinning:` in $file — '
-                '`Flavor.${flavor.name}: SslPinning.pinned([...])` or '
+                '`Flavor.${flavor.name}: SslPinning.pinned(leaf, backup)` or '
                 '`SslPinning.disabled(\'<reason>\')`.',
           ),
         );

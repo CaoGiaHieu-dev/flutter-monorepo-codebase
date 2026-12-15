@@ -31,7 +31,7 @@ const AppProfile appProfile = AppProfile(
     // Optional: the per-flavor title; `name` above when empty.
     EnvRule(key: 'APP_NAME', value: String.fromEnvironment('APP_NAME')),
   ],
-  // One decision per flavor: pin (`SslPinning.pinned([...])`, SPKI sha256
+  // One decision per flavor: pin (`SslPinning.pinned(leaf, backup)`, SPKI sha256
   // base64, a backup pin included) or say why not.
   sslPinning: SslPinningPolicy({
     Flavor.dev: SslPinning.disabled(

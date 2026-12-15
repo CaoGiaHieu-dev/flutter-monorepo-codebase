@@ -1,111 +1,73 @@
-<!-- translated-from: docs/en/reference/04_review_checklist.md@8240431 -->
 # Checklist review PR
 
-**File này trả lời:** phải thoả những gì thì PR này mới được merge?
+**Tệp này trả lời:** điều gì phải đúng trước khi PR này được merge?
 
-**Đọc xong bạn có thể:** review một thay đổi theo đúng kiến trúc trong vài phút, và biết mục nào có lệnh tự kiểm hộ bạn.
-
-Mỗi ô ghi tên dòng trong bảng đăng ký mà nó kiểm. Bản thân luật, lý do và lệnh kiểm chứng nằm một lần duy nhất ở [`01_rules.md`](01_rules.md) — trang này chỉ nói cần nhìn vào đâu. Bỏ qua phần nào PR không đụng tới. Thứ gì có gate thực thi thì phải *chạy*, đừng nhìn bằng mắt.
+Mỗi ô nêu hàng sổ đăng ký mà nó kiểm tra; bản thân quy tắc nằm trong [`01_rules.md`](01_rules.md). Bỏ qua các mục PR không chạm tới. Thứ gì gate kiểm tra được thì hãy chạy nó thay vì nhìn bằng mắt.
 
 ---
 
-## 0. Cổng tự động — chạy trước tiên
+## 0. Chạy các gate trước
 
-Đúng các cổng mà `.github/workflows/pr_quality_check.yml` chạy, theo đúng thứ tự. Gate 0 và 1 đọc manifest, pubspec và mã nguồn nên CI chạy chúng ngay sau `flutter pub get`; bước setup (gen-l10n, build_runner, barrel) đứng sau chúng và trước analyze. Trên bản clone mới, chạy dòng setup một lần trước `flutter analyze` và các test.
+Theo thứ tự của `.github/workflows/pr_quality_check.yml`:
 
 ```bash
-dart tools/composer/composer.dart verify             # Gate 0 — phần lắp ráp khớp app_manifest.yaml
-dart tools/arch_check/check.dart                     # Gate 1 — luật R1–R22
-(cd tools && dart test)                              # Gate 1 — test của chính các gate tool
-dart tools/workspace_setup/configure.dart            # setup — pub get, gen-l10n, build_runner, barrel, runner sinh ra
-git status --short -- '*.dart'                       # barrel lệch — CI fail nếu có thay đổi hoặc file .dart chưa theo dõi ở đây
-flutter analyze                                      # Gate 2 — phân tích tĩnh, 0 issue
-# Gate 3 — `flutter test` ở mọi package có thư mục test/ (apps/*: smoke test DI)
-dart tools/dependency_sync.dart --check              # Gate 4 — lệch version catalog
-dart tools/docs_check/check.dart                     # Gate 5 — đường dẫn trong docs, tương đồng en ↔ vi, trích dẫn RULE-ID
-dart tools/unused_checker/check_unused_packages.dart # đã khai mà không import — cũng chặn
+dart tools/arch_check/check.dart                     # Gate 1 — R1–R8, R10–R15, R17–R22
+(cd tools && dart test)                              # Gate 1 — the gate tools' own tests
+dart tools/workspace_setup/configure.dart            # pub get, gen-l10n, build_runner, platform barrels, runners
+git status --short -- '*.dart'                       # barrel drift — must be empty
+flutter analyze                                      # Gate 2 — 0 issues
+# Gate 3 — `flutter test` in every package with a test/ (apps/*: the DI smoke test)
+dart tools/dependency_sync.dart --check              # Gate 4
+dart tools/docs_check/check.dart                     # Gate 5
+dart tools/unused_checker/check_unused_packages.dart # declared but never imported
 ```
 
-- [ ] Gate 0–5, bước kiểm barrel lệch và bước kiểm dependency thừa đều sạch
-- [ ] **RULE-60 · RULE-63** — test pass ở mọi package bị đụng có thư mục `test/`, kể cả smoke test DI của mỗi app (nó dựng mọi factory `@injectable`)
-- [ ] **RULE-76** — không file sinh ra nào (`.g.dart`, `.freezed.dart`, `.module.dart`, `.config.dart`) bị sửa tay hay bị commit
-- [ ] **RULE-75** — đã chạy lại barrel generator, sau codegen, nếu có file trong `lib/` được thêm, đổi tên hoặc xoá; không có `export` thêm tay
-- [ ] **RULE-80 · RULE-81 · RULE-82** — một giá trị riêng của app được khai trong `apps/<id>/` (manifest, profile, hook), không phải hằng số trong `platform/`; module đăng ký một contract có trong catalog được khai là `provided` ở mỗi app ghép nó; không có nhánh platform mới ngoài allow-list của R17; không thư viện chỉ-native nào trong `lib/` có thể chạy web (R22)
-- [ ] **RULE-83** — thay đổi chạm platform đã chạy boot test của các platform nó chạm; không runner sinh ra nào bị commit
-- [ ] **RULE-77** — thay đổi DI, dependency hay chuyển chỗ type đã được theo sau bởi một lần build APK debug (job `build` của CI)
+- [ ] Tất cả các lệnh trên đều qua
+- [ ] **RULE-63** — DI smoke test của mỗi app bị chạm tới đều qua
+- [ ] **RULE-76** — không tệp sinh ra nào bị sửa tay hay commit
+- [ ] **RULE-75** — barrel của platform được sinh lại sau khi sinh code nếu có tệp `lib/` của platform được thêm, đổi tên hay xoá; `lib/<id>.dart` của module chỉ export `src/api/`
+- [ ] **RULE-77** — thay đổi DI, phụ thuộc hay di chuyển kiểu có build debug APK theo sau
+- [ ] **RULE-83** — thay đổi chạm nền tảng đã chạy boot test của các nền tảng đó; không runner được sinh nào bị commit
 
 ---
 
-## 1. Cấu trúc package
+## 1. Phân tầng
 
-- [ ] **RULE-16** — package mới khai `resolution: workspace` và vào danh sách `workspace:` ở gốc qua `composer sync`, không sửa tay
-- [ ] **RULE-78** — tên của nó khớp tiền tố tầng (`core_` / `domain_` / `data_` / `feature_` / `<id>_api`); file và class theo bảng hậu tố
-- [ ] **RULE-75** — barrel duy nhất của nó, `lib/<package_name>.dart`, được sinh ra chứ không viết tay; các file trong package import nhau trực tiếp, không qua barrel
-- [ ] **RULE-09** — hằng số công khai nằm trong `utils/` của chính nó
-
----
-
-## 2. Hướng phụ thuộc
-
-- [ ] **RULE-01** — không package platform nào phụ thuộc module; cạnh `→ domain_core` mới được duyệt đã cập nhật danh sách cho phép và bảng đăng ký trong cùng PR
-- [ ] **RULE-02** — package platform mới nằm trong một thư mục nhóm và `dependencies:` của nó theo DAG nhóm
-- [ ] **RULE-07** — `platform_kernel` không có thêm dependency gắn với Flutter hay transport
-- [ ] **RULE-06** — mọi import `package:` đều được khai trong `dependencies:`; code bị xoá đã xoá luôn mục không còn dùng
-- [ ] **RULE-04** — không feature nào import feature khác hay package data; package API của module chỉ phụ thuộc foundation
-
-**Kiểm chứng**
-
-```bash
-dart tools/arch_check/check.dart                            # R1, R2, R3, R5, R9, R10, R11
-grep -rn "package:feature_" platform/*/*/lib                # phải rỗng
-grep -rn "package:data_" platform/*/*/lib | grep -v "package:data_core"   # phải rỗng
-dart tools/unused_checker/check_unused_packages.dart        # đã khai mà không dùng
-```
+- [ ] **RULE-01 · RULE-02** — không package platform nào phụ thuộc vào module; phụ thuộc platform theo core ← infra ← notifications / ui ← shell
+- [ ] **RULE-03** — `lib/src/domain/` chỉ import domain của chính nó và `package:platform_core/domain.dart` (không Flutter, Dio, Drift)
+- [ ] **RULE-04** — `src/feature/` không import `src/data/` (và ngược lại); module khác chỉ được import dưới dạng `package:<m>/<m>.dart`, từ `src/feature/`
+- [ ] **RULE-05** — không tệp nào của app ngoài `lib/di/injection.dart` import module
+- [ ] **RULE-06** — mọi import được khai báo trong `dependencies:`; mục không dùng đã bị xoá
+- [ ] **RULE-09** — hằng số công khai nằm trong thư mục `utils/`
+- [ ] **RULE-78** — tên theo [`02_naming.md`](02_naming.md)
 
 ---
 
-## 3. Tầng Domain
+## 2. Domain và data
 
-- [ ] **RULE-03** — không import hay dependency Flutter, Dio, Retrofit hay `core_*` trong `modules/*/domain`
-- [ ] **RULE-49** — entity dùng Freezed với `const Class._()`; mỗi use case là `@injectable`, làm một việc và trả `Result<T>`
-
-**Kiểm chứng**
-
-```bash
-grep -rn "package:flutter" modules/*/domain/lib   # phải rỗng
-```
-
----
-
-## 4. Tầng Data
-
+- [ ] **RULE-49** — entity là Freezed với `const Class._()`; use case là `@injectable`, làm một việc, trả về `Result<T>`
 - [ ] **RULE-40** — data source nằm dưới `data_sources/remote/` và `data_sources/local/`
-- [ ] **RULE-41** — data source trả Model (`BaseEntity<T>` là vỏ bọc duy nhất); không có row Drift trong chữ ký công khai; Model implement `BaseModel<E>` với `.toEntity()`
-- [ ] **RULE-42** — `RepositoryImpl` kế thừa `BaseRepository` và dùng `execute()` / `executeSync()`; không gì ném lỗi lên UI
-- [ ] **RULE-43** — lỗi đi qua `ErrorHandler.handleError(e)`; họ exception mới đã đăng ký `ErrorClassifier`
+- [ ] **RULE-41** — data source trả về Model, không bao giờ Entity hay row Drift
+- [ ] **RULE-42 · RULE-43** — `RepositoryImpl` dùng `execute()`; lỗi đi qua `ErrorHandler.handleError(e)`; không gì ném lỗi lên UI
 
 ---
 
-## 5. Storage và database
+## 3. Storage, database và network
 
-- [ ] **RULE-44** — khoá mới nằm trong `utils/` của package sở hữu; chủ sở hữu khai `StorageValue<T>` của riêng mình, chọn `secure` / `pref` có chủ đích, và chỉ chia sẻ qua interface trên `core_di`
-- [ ] **RULE-45** — chủ sở hữu storage là singleton kèm `@PostConstruct(preResolve: true)`, không bao giờ `@injectable`
-- [ ] **RULE-46** — bảng và DAO mới nằm trong database riêng của package sở hữu; `lib/` của nó không bao giờ import `drift/native` (`forTesting` nhận executor, R22)
-- [ ] **RULE-47** — thay đổi schema đã tăng `schemaVersion` và đăng ký `IDatabaseMigration<YourDatabase>`; lệnh mở mang `@Order(1)`
-- [ ] **RULE-48** — thay đổi chạm tới networking giữ nguyên quyết định `ssl_pinning` của từng flavor trong `app_manifest.yaml` (pin, hoặc `disabled` kèm lý do) và nói rõ các pin đã được điền hay chưa
+- [ ] **RULE-44 · RULE-45** — key mới nằm trong `utils/` của chủ sở hữu; chủ sở hữu là singleton với `@PostConstruct(preResolve: true)`; `secure` / `pref` được chọn có chủ đích; chỉ chia sẻ qua interface
+- [ ] **RULE-46 · RULE-47** — bảng nằm trong database riêng của module sở hữu; thay đổi schema đã tăng `schemaVersion` và đăng ký `IDatabaseMigration<YourDatabase>` có kiểu
+- [ ] **RULE-48** — mỗi flavor vẫn có quyết định pinning trong `AppProfile.sslPinning`
 
 ---
 
-## 6. Dependency injection
+## 4. Dependency injection và ghép nối
 
-- [ ] **RULE-15** — package mới khai `@InjectableInit.microPackage()` ở `lib/di/module.dart`
-- [ ] **RULE-16** — nó được ghép qua từng `apps/<id>/app_manifest.yaml` và `composer verify` sạch
-- [ ] **RULE-10** — controller của màn hình là `@injectable`; singleton thực sự là toàn app
-- [ ] **RULE-11** — dependency đến qua constructor; không `getIt<T>()` trong ViewModel, Bloc, Repository hay UseCase
-- [ ] **RULE-13 · RULE-63** — không `@Singleton` eager nào phụ thuộc nhóm chạy sau; plugin được chạm tới trong lúc DI có test double trong smoke test; factory cần một `@factoryParam` không-nullable được liệt kê kèm lý do
-- [ ] **RULE-14** — interface thứ hai trên cùng một implementation được bind qua `@module`
-
-**Kiểm chứng** — smoke test DI boot đồ thị thật cho mọi platform đã khai trừ web, nhân với mọi flavor:
+- [ ] **RULE-10** — controller màn hình là `@injectable`; singleton thật sự dùng toàn app
+- [ ] **RULE-11** — phụ thuộc đến qua constructor
+- [ ] **RULE-12** — contract của module được lấy bên ngoài nó bằng `getItOrNull` / `getAllOrEmpty` + fallback
+- [ ] **RULE-13** — không `@Singleton` eager nào phụ thuộc vào module chạy sau; plugin bị chạm lúc DI có test double trong smoke test
+- [ ] **RULE-14** — interface thứ hai được bind qua `@module`
+- [ ] **RULE-15 · RULE-16** — package mới có `lib/di/module.dart`, và mỗi app ghép nó có path dependency, import và dòng `ExternalModule` ở đúng chỗ
 
 ```bash
 cd apps/mobile && flutter test test/di_smoke_test.dart
@@ -114,78 +76,42 @@ cd apps/admin && flutter test test/di_smoke_test.dart
 
 ---
 
-## 7. Ranh giới feature và khả năng gỡ bỏ
+## 5. Routing và làm việc giữa các module
 
-- [ ] **RULE-24** — mỗi package feature một mối quan tâm UI có biên
-- [ ] **RULE-04 · RULE-22 · RULE-25** — điều hướng và hành động UI xuyên feature đi qua `<id>_api` của chủ sở hữu
-- [ ] **RULE-12** — contract do module sở hữu được resolve bằng `getItOrNull` / `getAllOrEmpty` + fallback
-- [ ] **RULE-05** — không file nào của app ngoài `injection.dart`, và không package shell nào, import một module
-- [ ] **RULE-08** — contract `core_di` mới trung lập sản phẩm, mang value type riêng, và bên tiêu thụ xuống cấp an toàn khi không ai đăng ký
-
-**Kiểm chứng** — với feature lẽ ra phải gỡ được, xoá nó khỏi manifest của app rồi xác nhận:
-
-```bash
-dart tools/composer/composer.dart sync
-flutter pub get && dart run build_runner build --workspace
-dart tools/arch_check/check.dart
-flutter analyze
-```
+- [ ] **RULE-20** — không sửa `app_router.dart`; module đóng góp `IFeatureRouteModule` / `INavDestinationModule` / `IAppEntryLocation`
+- [ ] **RULE-21** — controller được tạo tại route; `Page` không tự bọc lại
+- [ ] **RULE-22 · RULE-25** — điều hướng và hành động UI vào module khác đi qua contract trong `lib/src/api/` của nó
+- [ ] **RULE-23** — `BuildContext` đến từ nơi gọi, không từ `NavigatorKeys`
+- [ ] **RULE-24** — một mối quan tâm UI cho mỗi module; tab điều hướng có `order` duy nhất
+- [ ] **RULE-08 · RULE-54** — contract mới của `platform_core` trung lập với sản phẩm; state dùng chung là `Stream` / `ValueListenable` trung lập
 
 ---
 
-## 8. Routing
+## 6. UI và state
 
-- [ ] **RULE-20** — `app_router.dart` không bị sửa; feature đóng góp `IFeatureRouteModule` / `INavDestinationModule` / `IAppEntryLocation`
-- [ ] **RULE-24** — `INavDestinationModule` chỉ dùng cho destination chính, `order` duy nhất, và `feature_dashboard` vẫn chỉ là chrome
-- [ ] **RULE-09** — hằng số path route nằm trong `lib/src/utils/<feature>_path.dart`
-- [ ] **RULE-21** — controller được tạo ở route; `Page` không tự bọc thêm lần nữa
-- [ ] **RULE-23** — `BuildContext` đến từ nơi gọi ở UI, không từ `NavigatorKeys`
-
----
-
-## 9. UI và tầng trình bày
-
-- [ ] **RULE-50** — controller kế thừa `BaseProvider` / `BaseBloc` (`BaseCubit` chỉ khi không có event)
-- [ ] **RULE-51 · RULE-52** — event BLoC là subclass `part` private; mọi handler `on<Event>` là `async (event, emit)` (`arch_check` R18 đọc điều này)
-- [ ] **RULE-53** — state `BlocViewState<T>` chốt một `Result` của use case thì đi qua `emitResult` (state ánh xạ từ stream được emit tay); code generic ghi rõ đối số kiểu
-- [ ] **RULE-54** — state xuyên feature là interface `Stream` / `ValueListenable` trung lập, đăng ký kép
-- [ ] **RULE-30** — mọi kích thước đi qua `BuildContext`; giá trị cần sau `await` đã được đọc trước nó (R7 và R20 bắt các dạng literal, không bắt giá trị đi qua biến)
-- [ ] **RULE-31** — widget tái sử dụng dùng tham số đúng như nhận; không gì bị scale hai lần
-- [ ] **RULE-32** — lựa chọn layout dùng window size class, không `Platform.is*` hay kiểm tra thiết bị
-- [ ] **RULE-33** — màu, kiểu chữ, khoảng cách và bo góc lấy từ design token
-- [ ] **RULE-36** — dialog và bottom sheet là widget class riêng
+- [ ] **RULE-50 · RULE-51 · RULE-52 · RULE-53** — `BaseProvider` / `BaseBloc`; event `part` private; handler `async (event, emit)`; `emitResult` cho một `Result`
+- [ ] **RULE-30 · RULE-31** — mọi kích thước qua `BuildContext`; không gì bị scale hai lần
+- [ ] **RULE-32 · RULE-33** — layout theo lớp cửa sổ; màu, kiểu chữ và khoảng cách từ token
+- [ ] **RULE-34 · RULE-35** — không chuỗi người dùng thấy nào bị hardcode; key ARB `lowerCamelCase`, mọi locale đầy đủ
+- [ ] **RULE-36 · RULE-37** — dialog và sheet là lớp riêng; asset của module trong `assets/` của module
+- [ ] **RULE-38 · RULE-39** — không ghi đè tỉ lệ chữ; nút icon có `tooltip`; vùng chạm ≥ 48 dp; padding đầu/cuối theo hướng
 
 ---
 
-## 10. Đa ngôn ngữ, asset và khả năng truy cập
+## 7. App và nền tảng
 
-- [ ] **RULE-34** — không chuỗi hiển thị nào bị hardcode; chuỗi của feature nằm trong ARB riêng, đăng ký qua `IFeatureLocalization`
-- [ ] **RULE-35** — khoá ARB mới là `lowerCamelCase`
-- [ ] **RULE-37** — asset riêng của feature nằm trong `assets/` của feature đó
-- [ ] **RULE-38** — không ghi đè text scaling hay khung chữ cao cố định; nút chỉ có icon có `tooltip`, ảnh có nghĩa có `semanticLabel`
-- [ ] **RULE-39** — vùng chạm tối thiểu 48 × 48 dp; padding đầu/cuối dòng dùng `edgeInsetsDirectional`
+- [ ] **RULE-80** — giá trị riêng của app nằm trong `apps/<id>/` (profile, hook, `injection.dart`), không phải hằng số trong `platform/`
+- [ ] **RULE-82** — không fork nền tảng mới ngoài allow-list của R17; không import chỉ-native trong `lib/` có thể chạy web
 
 ---
 
-## 11. Công cụ, kiểm thử và vệ sinh code
+## 8. Vệ sinh, test và tài liệu
 
-- [ ] **RULE-70 · RULE-71** — `flutter analyze` sạch mà không thêm chỗ tắt lint nào; deprecation đã được migrate
-- [ ] **RULE-72** — không thêm script `.ps1`
-- [ ] **RULE-73** — không lệnh hay tool nào hardcode `fvm`
-- [ ] **RULE-74** — version được đổi trong `pubspec_dependencies.yaml` rồi sync
-- [ ] **RULE-65 · RULE-66** — không `print` / `debugPrint` trong `lib/` (R19); không gì bí mật bị commit hay log
-- [ ] **RULE-67** — báo lỗi đi qua `IErrorReporter`, không gán lại `FlutterError.onError`
-- [ ] **RULE-61 · RULE-62** — fake viết tay; widget test có scale bọc đối tượng trong `ResponsiveInit`
-- [ ] **RULE-64** — thay đổi một gate tool đã thêm ca kiểm vào `tools/test/`
-
----
-
-## 12. Tài liệu
-
-- [ ] **RULE-79** — thay đổi hành vi được phản ánh ở `docs/en/` **và** `docs/vi/`, và `docs_check` pass
-- [ ] Luật mới hoặc thay đổi là một dòng trong bảng đăng ký ở cả hai ngôn ngữ, với cột **Thực thi bởi** nói đúng sự thật; trang khác trích id thay vì phát biểu lại
-- [ ] Code mẫu trong docs được chép từ file thật, không viết theo trí nhớ
-- [ ] Hạn chế đã biết được nói thẳng thay vì lược đi
+- [ ] **RULE-70 · RULE-71** — analyze sạch, không thêm suppression
+- [ ] **RULE-72 · RULE-73 · RULE-74** — không `.ps1`; không hardcode `fvm`; phiên bản được đổi trong catalog và đã đồng bộ
+- [ ] **RULE-65 · RULE-66 · RULE-67** — không `print`; không bí mật nào bị commit hay log; báo lỗi qua `IErrorReporter`
+- [ ] **RULE-60 · RULE-61 · RULE-62 · RULE-64** — test trong `test/` của package; fake viết tay; `ResponsiveInit` cho widget có scale; thay đổi gate có thêm case trong `tools/test/`
+- [ ] **RULE-79** — tài liệu được cập nhật ở `docs/en/` **và** `docs/vi/`; quy tắc mới hay thay đổi là một hàng sổ đăng ký ở cả hai
 
 ---
 

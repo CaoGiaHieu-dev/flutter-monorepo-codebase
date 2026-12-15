@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/05_features.md@37796af -->
+<!-- translated-from: docs/en/architecture/05_features.md@c3e750c -->
 # Tầng Feature
 
 Tầng feature là thứ người dùng nhìn thấy: các trang, controller phía sau chúng, route và bản dịch. Nó nằm trong `modules/<id>/lib/src/feature/`. Ví dụ: `modules/auth/lib/src/feature/` (Provider) và `modules/home/lib/src/feature/` (BLoC).

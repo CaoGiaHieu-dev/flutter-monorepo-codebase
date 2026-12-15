@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/08_networking.md@63804d7 -->
 # Hướng dẫn: Networking
 
 ## Mục tiêu

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/operations/01_cicd.md@63804d7 -->
 # CI/CD
 
 Trang này trả lời: **có những pipeline nào, mỗi cái làm gì, chúng cần secret nào, và còn thiếu gì.** Đọc xong bạn có thể cấu hình secret của repo, kích hoạt một bản build, và tái hiện mọi bước CI ở máy mình trước khi push.

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/03_domain.md@37796af -->
+<!-- translated-from: docs/en/architecture/03_domain.md@c3e750c -->
 # Tầng Domain
 
 Domain là lõi nghiệp vụ của một module: module *làm* gì, mà không cần biết dữ liệu được lấy hay hiển thị ra sao. Nó nằm trong `modules/<id>/lib/src/domain/`. Ví dụ thực tế là `modules/auth/lib/src/domain/`.

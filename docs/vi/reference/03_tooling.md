@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/reference/03_tooling.md@b90bd5c -->
 # Tham khảo công cụ
 
 **Trang này trả lời:** chạy script nào, với đối số gì, mã thoát nghĩa là gì, và CI gate nào chạy nó?

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/getting-started/03_daily_workflow.md@63804d7 -->
 # 03 · Quy trình hằng ngày
 
 **Trang này trả lời:** tôi chạy lệnh nào, và khi nào? Bỏ qua thì hỏng gì?

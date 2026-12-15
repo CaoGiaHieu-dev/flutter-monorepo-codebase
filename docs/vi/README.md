@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/README.md@358e85b -->
+<!-- translated-from: docs/en/README.md@c3e750c -->
 # Tài liệu
 
 🌍 *Ngôn ngữ:* [English](../en/README.md) | **Tiếng Việt**

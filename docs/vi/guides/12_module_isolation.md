@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/12_module_isolation.md@63804d7 -->
 # Giữ một module gỡ được
 
 ## Mục tiêu

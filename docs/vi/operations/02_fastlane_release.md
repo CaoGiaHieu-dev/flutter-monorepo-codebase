@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/operations/02_fastlane_release.md@63804d7 -->
 # Fastlane & Release
 
 Trang này trả lời: **Fastlane được nối dây thế nào, có những lane nào và chúng nhận gì, app được ký ra sao, và quy trình release đầy đủ là gì.** Đọc xong bạn có thể cấu hình `Config.yaml`, chạy bất kỳ lane nào từ gốc repo, và đưa một bản build lên Firebase App Distribution, Google Play hoặc TestFlight.

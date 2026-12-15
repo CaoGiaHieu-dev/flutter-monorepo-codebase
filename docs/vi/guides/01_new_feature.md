@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/01_new_feature.md@161e838 -->
 # Hướng dẫn: Tạo module mới
 
 ## Mục tiêu

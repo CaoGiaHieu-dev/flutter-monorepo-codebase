@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/03_state_management.md@161e838 -->
 # State Management
 
 ## Mục tiêu

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/reference/04_review_checklist.md@b90bd5c -->
 # Checklist review PR
 
 **Tệp này trả lời:** điều gì phải đúng trước khi PR này được merge?

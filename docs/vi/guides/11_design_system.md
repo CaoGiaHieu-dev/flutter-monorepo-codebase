@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/11_design_system.md@63804d7 -->
 # Hướng dẫn: Cấu hình design system
 
 ## Mục tiêu

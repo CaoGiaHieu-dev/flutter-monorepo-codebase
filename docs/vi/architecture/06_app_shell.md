@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/06_app_shell.md@8240431 -->
+<!-- translated-from: docs/en/architecture/06_app_shell.md@c3e750c -->
 # App shell
 
 `platform_shell` biến ba file của một app — profile, hook và danh sách DI — thành một app đang chạy. Trang này nói một app chứa gì, trình tự boot, DI được lắp ra sao, shell tìm những hợp đồng nào từ module và chuyện gì xảy ra khi thiếu chúng, và router được dựng thế nào.

@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/10_cross_feature.md@63804d7 -->
 # Hướng dẫn: Giao tiếp giữa các module
 
 ## Mục tiêu

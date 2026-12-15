@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/09_localization_theming.md@63804d7 -->
 # Hướng dẫn: Localization, Theming & Responsive UI
 
 ## Mục tiêu

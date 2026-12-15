@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/06_storage.md@161e838 -->
 # Hướng dẫn: Key-Value Storage
 
 ## Mục tiêu

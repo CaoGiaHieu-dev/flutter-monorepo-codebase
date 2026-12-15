@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/04_data.md@37796af -->
+<!-- translated-from: docs/en/architecture/04_data.md@c3e750c -->
 # Tầng Data
 
 Tầng data hiện thực các interface repository mà domain khai báo. Nó nói chuyện với mạng, lưu trữ và database, rồi biến thứ chúng trả về thành entity của domain. Nó nằm trong `modules/<id>/lib/src/data/`. Ví dụ: `modules/auth/lib/src/data/` (mạng + lưu trữ bảo mật) và `modules/cache/lib/src/data/` (một database Drift).

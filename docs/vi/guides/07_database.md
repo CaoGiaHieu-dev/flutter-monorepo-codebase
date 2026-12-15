@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/07_database.md@161e838 -->
 # Hướng dẫn: Relational Database (Drift + SQLite)
 
 ## Mục tiêu

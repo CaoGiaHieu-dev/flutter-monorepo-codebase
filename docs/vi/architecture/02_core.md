@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/02_core.md@8240431 -->
+<!-- translated-from: docs/en/architecture/02_core.md@c3e750c -->
 # Các package platform
 
 `platform/` chứa hạ tầng mà mọi app dùng chung, trong năm package. Trang này nói mỗi package chứa gì và khi nào dùng package nào. Không package nào biết đến một module (RULE-01); chiều phụ thuộc giữa chúng nằm trong [01_overview.md](01_overview.md#bên-trong-platform-năm-nhóm-một-chiều) (RULE-02).

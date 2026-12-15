@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/reference/02_naming.md@b90bd5c -->
 # Quy ước đặt tên
 
 **Tệp này trả lời:** đặt tên tệp, lớp, thư mục hay package này là gì?

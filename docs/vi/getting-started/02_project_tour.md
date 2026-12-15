@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/getting-started/02_project_tour.md@8240431 -->
+<!-- translated-from: docs/en/getting-started/02_project_tour.md@c3e750c -->
 # Tham quan dự án
 
 Mỗi thư mục dùng để làm gì, và muốn đổi một thứ thì vào đâu. Đọc [01_setup.md](01_setup.md) trước nếu dự án chưa chạy được.

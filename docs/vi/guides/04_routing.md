@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/04_routing.md@161e838 -->
 # Routing & Navigation
 
 ## Mục tiêu

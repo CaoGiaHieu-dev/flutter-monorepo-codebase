@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/reference/01_rules.md@b90bd5c -->
 # Quy tắc kiến trúc
 
 **Tệp này trả lời:** điều gì được phép, điều gì bị cấm, vì sao, và cái gì thực thi nó.

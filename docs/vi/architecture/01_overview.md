@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/architecture/01_overview.md@48abab5 -->
+<!-- translated-from: docs/en/architecture/01_overview.md@c3e750c -->
 # Tổng quan kiến trúc
 
 Trang này trả lời câu hỏi **"repository được bố trí ra sao, và package nào được import package nào?"**. Đọc một lần, rồi dùng nó để đặt một file mới và kiểm tra một dòng `import`.

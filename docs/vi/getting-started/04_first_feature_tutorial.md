@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/getting-started/04_first_feature_tutorial.md@63804d7 -->
 # 04 · Hướng dẫn: Feature đầu tiên trong 30 phút
 
 ## Mục tiêu

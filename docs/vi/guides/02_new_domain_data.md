@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/02_new_domain_data.md@161e838 -->
 # Hướng dẫn: Thêm Domain và Data vào một module
 
 ## Mục tiêu

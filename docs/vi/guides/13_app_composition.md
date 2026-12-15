@@ -1,3 +1,4 @@
+<!-- translated-from: docs/en/guides/13_app_composition.md@63804d7 -->
 # Ghép và cấu hình một app
 
 ## Mục tiêu

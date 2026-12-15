@@ -313,7 +313,7 @@ void main() {
           ..setMockMethodCallHandler(
             messaging,
             (call) async => switch (call.method) {
-              'Messaging#getToken' => {'token': 'macos-test'},
+              'Messaging#register' => null,
               // getInitialMessage (none), getAPNSToken, presentation options…
               _ => null,
             },

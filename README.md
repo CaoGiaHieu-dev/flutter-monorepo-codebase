@@ -525,8 +525,8 @@ bundle exec fastlane android build flavor:dev build_type:apk distribute_store:fa
 ## 🚀 Initialization & Local Development Guide
 
 ### 1. Environment Preparation
-- **Flutter**: >= 3.47.9 (Stable)
-- **Dart SDK**: >= 3.13.3
+- **Flutter**: >= 3.50.3 (Stable)
+- **Dart SDK**: >= 3.14.3
 - **JDK**: 17 or newer (CI builds with 17; `apps/mobile/android/app/build.gradle.kts` targets Java 17 bytecode, which is not a ceiling)
 - **Ruby**: >= 3.2 (for Fastlane)
 - **Node.js + npm, a Google account and a Firebase project**: only for real Firebase config (step 3)

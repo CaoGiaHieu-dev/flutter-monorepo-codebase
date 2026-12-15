@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:core_network/core_network.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart' show VoidCallback;
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:injectable/injectable.dart' show GetItHelper;
 import 'package:platform_kernel/platform_kernel.dart';

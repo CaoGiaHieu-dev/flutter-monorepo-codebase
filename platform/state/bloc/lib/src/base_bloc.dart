@@ -31,5 +31,5 @@ export 'package:flutter_bloc/flutter_bloc.dart';
 /// not get that helper: it unwraps `Result<T>`, maps `AppFailure` and emits
 /// its loading/terminal states by hand.
 abstract class BaseBloc<Event, State> extends Bloc<Event, State> {
-  BaseBloc(super.initialState);
+  BaseBloc(super._state);
 }

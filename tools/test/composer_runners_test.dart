@@ -34,6 +34,11 @@ void main() {
       '</dict>\n'
       '</plist>\n';
 
+  const linuxCmake =
+      'add_executable(\${BINARY_NAME} "main.cc")\n'
+      '$kLinuxFlutterLink\n'
+      'target_link_libraries(\${BINARY_NAME} PRIVATE PkgConfig::GTK)\n';
+
   /// The bytes the fake release serves, and the hash table naming them.
   final wasm = List<int>.generate(64, (i) => i);
   final wasmSha = sha256.convert(wasm).toString();
@@ -134,6 +139,9 @@ void main() {
           }
         } else {
           _write(Directory(target), '$name/runner.txt', name);
+          if (name == 'linux') {
+            _write(Directory(target), kLinuxRunnerCmake, linuxCmake);
+          }
         }
       }
       _write(Directory(target), 'test/widget_test.dart', 'MyApp();\n');
@@ -306,6 +314,54 @@ void main() {
       contains('apps/demo/macos/Runner/DebugProfile.entitlements'),
     );
     expect(errors.join('\n'), contains('com.apple.security.app-sandbox'));
+  });
+
+  group('linux: gcc_s linked before flutter', () {
+    test('a new runner gets the link once, before the flutter link', () async {
+      final linux = app(platforms: {'linux': 'scaffold'});
+      expect(await generate([linux]), 0, reason: errors.join('\n'));
+
+      final cmake = File(appFile(kLinuxRunnerCmake)).readAsStringSync();
+      expect(cmake, contains('$kLinuxGccSLink\n$kLinuxFlutterLink'));
+      expect(
+        info,
+        contains(
+          '    patched apps/demo/$kLinuxRunnerCmake '
+          '(gcc_s linked before flutter)',
+        ),
+      );
+
+      info.clear();
+      expect(await generate([linux]), 0);
+      expect(File(appFile(kLinuxRunnerCmake)).readAsStringSync(), cmake);
+      expect(info, ['  apps/demo: up to date (linux) — nothing written']);
+    });
+
+    test('a CMake file without the flutter link is an error naming the '
+        'file', () async {
+      _write(root, 'apps/demo/linux/runner.txt', 'linux');
+      _write(root, 'apps/demo/$kLinuxRunnerCmake', 'add_executable(x)\n');
+
+      expect(
+        await generate([
+          app(platforms: {'linux': 'scaffold'}),
+        ]),
+        1,
+      );
+      expect(
+        errors.join('\n'),
+        allOf(
+          contains('apps/demo/$kLinuxRunnerCmake'),
+          contains(kLinuxFlutterLink),
+        ),
+      );
+    });
+
+    test('linkGccSFirst is idempotent and null without its anchor', () {
+      final once = linkGccSFirst(linuxCmake)!;
+      expect(linkGccSFirst(once), once);
+      expect(linkGccSFirst('nothing\n'), isNull);
+    });
   });
 
   test('the wasm tag and hash come from the resolved sqlite3, and the '
@@ -813,6 +869,7 @@ void main() {
       for (final platform in ['linux', 'windows', 'macos']) {
         _write(root, 'apps/demo/$platform/runner.txt', platform);
       }
+      _write(root, 'apps/demo/$kLinuxRunnerCmake', linuxCmake);
       for (final file in kMacosEntitlements) {
         _write(root, 'apps/demo/$file', macosEntitlements);
       }

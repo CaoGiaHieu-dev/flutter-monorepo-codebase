@@ -10,5 +10,5 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// Per RULE-50 (`docs/en/reference/01_rules.md`), prefer [BaseBloc] with Freezed events. Reach for
 /// [BaseCubit] only when the screen genuinely has no events worth modelling.
 abstract class BaseCubit<State> extends Cubit<State> {
-  BaseCubit(super.initialState);
+  BaseCubit(super._state);
 }

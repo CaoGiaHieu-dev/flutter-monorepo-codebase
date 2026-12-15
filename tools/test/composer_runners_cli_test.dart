@@ -26,7 +26,8 @@ void main() {
   tearDownAll(() => tool.dispose());
 
   /// A fake `flutter create`: writes `<target>/web/index.html`,
-  /// `<target>/linux/CMakeLists.txt` and the files the real one writes beside
+  /// `<target>/linux/CMakeLists.txt`, `<target>/linux/runner/CMakeLists.txt`
+  /// (with the flutter link the gcc_s patch anchors on) and the files the real one writes beside
   /// the platforms. A fake `flutter pub get` (`--offline` alike): writes what
   /// the real one adds to a Linux runner in the working directory — the file
   /// a `--no-pub` build of it includes — or exits 69 while the workspace
@@ -44,9 +45,10 @@ if [ "$1" = "pub" ]; then
   exit 0
 fi
 for a; do last="$a"; done
-mkdir -p "$last/web" "$last/linux" "$last/test"
+mkdir -p "$last/web" "$last/linux/runner" "$last/test"
 echo '<html></html>' > "$last/web/index.html"
 echo 'include(flutter/generated_plugins.cmake)' > "$last/linux/CMakeLists.txt"
+echo 'target_link_libraries(${BINARY_NAME} PRIVATE flutter)' > "$last/linux/runner/CMakeLists.txt"
 echo 'MyApp();' > "$last/test/widget_test.dart"
 ''';
 

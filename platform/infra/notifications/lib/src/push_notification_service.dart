@@ -391,13 +391,15 @@ class PushNotificationService {
     _subscriptions.addAll([
       FirebaseMessaging.onMessage.listen(_handleForegroundMessage),
       FirebaseMessaging.onMessageOpenedApp.listen(_handleOpenedAppMessage),
-      _firebaseMessaging.onTokenRefresh.listen((newToken) {
+      // The installation ID (FID) is the direct-send target since
+      // firebase_messaging 17.2; it arrives here after [registerToken].
+      _firebaseMessaging.onRegistered.listen((newToken) {
         if (_fcmToken == newToken) return;
         _fcmToken = newToken;
         _tokenStreamController.sink.add(newToken);
         DynamicLogger.log(
-          'FCM token refreshed (${newToken.length} characters)',
-          tag: 'PushNotificationService.Fcm onTokenRefresh',
+          'FCM registration received (${newToken.length} characters)',
+          tag: 'PushNotificationService.Fcm onRegistered',
         );
       }),
     ]);
@@ -621,31 +623,26 @@ class PushNotificationService {
   /// Revokes the FCM token.
   Future<void> revokeToken() async {
     if (_off) return;
-    await _firebaseMessaging.deleteToken();
+    await _firebaseMessaging.unregister();
+    _fcmToken = null;
     DynamicLogger.log(
       'FCM token revoked',
       tag: 'PushNotificationService.revokeToken',
     );
   }
 
-  /// Registers the FCM token.
+  /// Registers this app instance with FCM. The ID reaches [tokenStream]
+  /// through the `onRegistered` listener set in `_setNotificationListeners`.
   Future<void> registerToken() async {
     if (_off) return;
-    _fcmToken = await _firebaseMessaging.getToken().catchError((
-      Object e,
-      StackTrace s,
-    ) {
+    await _firebaseMessaging.register().catchError((Object e, StackTrace s) {
       DynamicLogger.log(
         e,
         tag: 'PushNotificationService.registerToken',
         level: LogLevel.ERROR,
         stackTrace: s,
       );
-      return null;
     });
-    if (_fcmToken != null) {
-      _tokenStreamController.sink.add(_fcmToken!);
-    }
   }
 
   /// Cancels the FCM subscriptions and closes every broadcast controller

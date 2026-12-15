@@ -34,6 +34,11 @@ import 'manifest_v2.dart';
 /// 2. A fixed patch set, applied on every run and idempotent:
 ///    - **macos**: `com.apple.security.network.client` in both entitlements
 ///      files, after the sandbox key (every app talks HTTP);
+///    - **linux**: `libgcc_s` linked ahead of `flutter` in
+///      `linux/runner/CMakeLists.txt` ([kLinuxGccSLink]): Flutter 3.50's
+///      `libflutter_linux_gtk.so` exports LLVM `_Unwind_*` symbols that
+///      otherwise win, and a C++ exception a plugin throws and catches itself
+///      (flutter_secure_storage_linux without a Secret Service) aborts the app;
 ///    - **web**, when the app links `core_database`: `web/sqlite3.wasm` — the
 ///      binary the *resolved* `sqlite3` package names, checked against the
 ///      sha256 it ships in `lib/src/hook/asset_hashes.dart` — and
@@ -85,6 +90,19 @@ const List<String> kMacosEntitlements = [
   'macos/Runner/DebugProfile.entitlements',
   'macos/Runner/Release.entitlements',
 ];
+
+/// A Linux runner's executable CMake file, relative to the app.
+const String kLinuxRunnerCmake = 'linux/runner/CMakeLists.txt';
+
+/// The line [kLinuxGccSLink] goes before.
+const String kLinuxFlutterLink =
+    r'target_link_libraries(${BINARY_NAME} PRIVATE flutter)';
+
+/// Puts `libgcc_s` first in the executable's NEEDED list, so its unwinder
+/// resolves before the one `libflutter_linux_gtk.so` exports.
+const String kLinuxGccSLink =
+    r'target_link_libraries(${BINARY_NAME} PRIVATE '
+    r'"-Wl,--push-state,--no-as-needed" gcc_s "-Wl,--pop-state")';
 
 /// What `flutter pub get` writes into a runner of each platform beside
 /// Flutter's template, relative to the app: the file a `--no-pub` build of
@@ -369,6 +387,8 @@ Future<int> generateRunners({
       switch (platform.name) {
         case 'macos':
           steps.add(_patchEntitlements(app, rel, info, error));
+        case 'linux':
+          steps.add(_patchLinuxUnwinder(app, rel, info, error));
         case 'web':
           if (!app.linksDatabase) continue;
           steps.addAll(
@@ -575,6 +595,49 @@ String? addNetworkClientEntitlement(String plist) {
     return lines.join('\n');
   }
   return null;
+}
+
+/// [kLinuxGccSLink] in the Linux runner's CMake file.
+_Step _patchLinuxUnwinder(
+  RunnerApp app,
+  String rel,
+  void Function(String) info,
+  void Function(String) error,
+) {
+  final f = File(p.join(app.dir, kLinuxRunnerCmake));
+  final where = '$rel/$kLinuxRunnerCmake';
+  if (!f.existsSync()) {
+    error(
+      '$where: missing — the Linux runner has no CMake file to link gcc_s '
+      'in; regenerate it with --force',
+    );
+    return _Step.failed;
+  }
+  final text = f.readAsStringSync();
+  final patched = linkGccSFirst(text);
+  if (patched == null) {
+    error(
+      '$where: no `$kLinuxFlutterLink` to link gcc_s before — Flutter\'s '
+      'Linux template changed; add `$kLinuxGccSLink` before the flutter link '
+      'by hand, or eject the runner (`runner: committed`)',
+    );
+    return _Step.failed;
+  }
+  if (patched == text) return _Step.unchanged;
+  f.writeAsStringSync(patched);
+  info('    patched $where (gcc_s linked before flutter)');
+  return _Step.wrote;
+}
+
+/// [cmake] with [kLinuxGccSLink] on the line before [kLinuxFlutterLink];
+/// [cmake] itself when it is already there; null when the anchor is missing.
+String? linkGccSFirst(String cmake) {
+  if (cmake.contains(kLinuxGccSLink)) return cmake;
+  if (!cmake.contains(kLinuxFlutterLink)) return null;
+  return cmake.replaceFirst(
+    kLinuxFlutterLink,
+    '$kLinuxGccSLink\n$kLinuxFlutterLink',
+  );
 }
 
 /// `web/sqlite3.wasm` and `web/drift_worker.js` for an app that links

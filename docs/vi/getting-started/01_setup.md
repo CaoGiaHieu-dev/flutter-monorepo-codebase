@@ -1,4 +1,4 @@
-<!-- translated-from: docs/en/getting-started/01_setup.md@63804d7 -->
+<!-- translated-from: docs/en/getting-started/01_setup.md@bd2d9f0 -->
 # 01 · Cài đặt & chạy lần đầu
 
 **Trang này trả lời:** tôi cần cài gì, và những lệnh chính xác nào đưa tôi từ `git clone` tới một app đang chạy?

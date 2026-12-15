@@ -44,20 +44,10 @@ jobs:
 
       # Lock files are generated and not committed: versions come from
       # pubspec_dependencies.yaml (Gate 4 holds every pubspec to it). This
-      # plain pub get is all Gates 0 and 1 need — `tools/` is a workspace
-      # member — so they run straight after it, before any codegen.
+      # plain pub get is all Gate 1 needs — `tools/` is a workspace member —
+      # so it runs straight after it, before any codegen.
       - name: Get dependencies
         run: flutter pub get
-
-      # Gate 0 — the composition matches its manifest.
-      # Runs before anything else and needs no codegen: if injection.dart, an
-      # app's dependencies and the root workspace list have drifted from
-      # app_manifest.yaml, every later gate is testing something nobody
-      # declared. `verify` implies `--strict`: it also fails when a manifest
-      # names a module that is not on disk, so a release can never quietly
-      # ship without one.
-      - name: Composition in sync with manifest
-        run: dart tools/composer/composer.dart verify
 
       # Gate 1 — architecture rules (R1–R22).
       # Needs no codegen of its own: it reads imports and pubspecs, so it
@@ -74,9 +64,9 @@ jobs:
       # builds throwaway workspaces in a temp directory and runs each gating
       # tool against them as a subprocess, asserting exit code and output:
       # arch_check (a clean and a violating fixture for every rule R1-R22),
-      # composer verify, dependency_sync --check, docs_check (paths and en↔vi
-      # parity), the barrel generator, composer bootstrap, the module
-      # generator's argument checks, configure's Firebase stubs and the
+      # composer new / runners / matrix, dependency_sync --check, docs_check
+      # (paths and en↔vi parity), the barrel generator, the module generator,
+      # remove_sample, configure's Firebase stubs and the
       # coverage report. Pure Dart and no codegen, so it runs here rather
       # than in Gate 3, which skips tools/.
       - name: Gate tools' own tests
@@ -84,11 +74,10 @@ jobs:
         run: dart test
 
       # flutter clean → pub get → gen-l10n → build_runner → barrels → runners.
-      # Gates 2+ need the generated code; Gates 0 and 1 above did not. The
-      # last step, `composer runners`, generates the native project of every
-      # platform an app declares `runner: scaffold` (RULE-83): each app's
-      # .gitignore `runners` region ignores them, and a generated runner holds
-      # no .dart file, so the barrel gate below is unchanged.
+      # Gates 2+ need the generated code; Gate 1 above did not. The last
+      # step, `composer runners`, generates the native project of every
+      # platform an app's .gitignore lists (RULE-83), and a generated runner
+      # holds no .dart file, so the barrel gate below is unchanged.
       #
       # --stub-firebase: each app that uses Firebase owns
       # `lib/firebase/firebase_module.dart`, which imports generated
@@ -104,7 +93,7 @@ jobs:
         run: dart tools/workspace_setup/configure.dart --stub-firebase
 
       # Barrel drift gate (RULE-75). configure.dart has just rewritten every
-      # package's one barrel (lib/<package>.dart) from the files on disk, after
+      # platform package's one barrel (lib/<package>.dart) from the files on disk, after
       # codegen. The barrels are committed and the codegen output is not, so
       # any change to a tracked .dart file now is a barrel that was stale (a
       # file added, renamed or deleted without re-running the generator) or
@@ -204,22 +193,22 @@ jobs:
       - name: Unused dependency audit
         run: dart tools/unused_checker/check_unused_packages.dart
 
-      # The `platforms` job's matrix, read from the manifests rather than
+      # The `platforms` job's matrix, read from each app's profile rather than
       # written here: one row per app that declares web or Linux, e.g.
-      # [{"app":"admin","web":true,"linux":true}]. `describe --ci-matrix`
-      # prints that one line of JSON and nothing else.
-      - name: Platforms to boot (from the manifests, RULE-83)
+      # [{"app":"admin","web":true,"linux":true}]. `matrix pr` prints that
+      # one line of JSON and nothing else.
+      - name: Platforms to boot (from the app profiles, RULE-83)
         id: platforms
-        run: echo "apps=$(dart tools/composer/composer.dart describe --ci-matrix pr)" >> "$GITHUB_OUTPUT"
+        run: echo "apps=$(dart tools/composer/composer.dart matrix pr)" >> "$GITHUB_OUTPUT"
 
   # Template regression check: generate a module the way a developer would,
   # then hold the result to the same gates as hand-written code. Nothing else
   # exercises the generator's templates — they are mustache files no analyzer
   # reads — so a template that emits an unused dependency, a layering
   # violation or code that no longer analyzes would otherwise ship to the
-  # next person who runs it. A BLoC feature with a bottom-nav tab is the
-  # widest template: it touches routing, localization, DI and every app
-  # manifest. Nothing here is committed; the checkout is thrown away.
+  # next person who runs it. A BLoC module with a bottom-nav tab is the
+  # widest template: it touches routing, localization, DI and every app.
+  # Nothing here is committed; the checkout is thrown away.
   generator-smoke:
     name: Module generator smoke test
     needs: quality
@@ -248,11 +237,10 @@ jobs:
       - name: Workspace setup
         run: dart tools/workspace_setup/configure.dart --stub-firebase
 
-      # Feature `smoke`, BLoC, bottom-nav tab: registers it in every
-      # app_manifest.yaml, runs composer sync and dependency_sync, then
-      # codegen.
-      - name: Generate a feature module
-        run: dart tools/module_generator/generate.dart 1 smoke "" 2 2
+      # Module `smoke`, BLoC, bottom-nav tab: composed into every app, then
+      # pub get, gen-l10n and codegen.
+      - name: Generate a module
+        run: dart tools/module_generator/generate.dart smoke --sm bloc --route tab
 
       - name: Analyze
         run: flutter analyze
@@ -260,14 +248,11 @@ jobs:
       # The generator emits a page test and a controller test; they must
       # pass untouched, or every new module starts with a red Gate 3.
       - name: The generated module's own tests
-        working-directory: modules/smoke/feature
+        working-directory: modules/smoke
         run: flutter test
 
       - name: Architecture rules
         run: dart tools/arch_check/check.dart
-
-      - name: Composition in sync with manifest
-        run: dart tools/composer/composer.dart verify
 
       # Blocking only for the generated package: an unused dependency there
       # is a template bug. Anywhere else it is the quality job's audit (also
@@ -279,7 +264,7 @@ jobs:
           code=$?
           set -e
           echo "$out"
-          if [ "$code" -eq 2 ] && ! grep -q "Package: feature_smoke" <<<"$out"; then
+          if [ "$code" -eq 2 ] && ! grep -q "Package: smoke$" <<<"$out"; then
             echo "::warning::Unused dependencies outside the generated module (advisory — see the quality job)."
             exit 0
           fi
@@ -289,18 +274,16 @@ jobs:
           exit "$code"
 
   # Second template regression check, independent of the first: the generator
-  # paths `generator-smoke` does not touch. A Provider feature with a stack
-  # route (a different state-management template and a different route
-  # contribution), the API package (type 6, which wires the feature that
-  # already exists), a domain and a data package (types 2 and 3), and a whole
-  # new app made by `composer new` that composes them. It holds the result to
-  # the same gates, then to the new app's own smoke test, and finally boots the
-  # new app on the web (RULE-83), so a template or a composer change that
-  # leaves a new app unable to boot fails here. Names are
-  # `smoke_p` / `smoke_d` / `smoke_app` so they never collide with the other
-  # job. Nothing here is committed; the checkout is thrown away.
+  # paths `generator-smoke` does not touch. A Provider module with a stack
+  # route, a module with no state management and no route, a module with no
+  # UI, and a whole new app made by `composer new` that composes two of them.
+  # It holds the result to the same gates, then to the new app's own smoke
+  # test, and finally boots the new app on the web (RULE-83), so a template
+  # or a composer change that leaves a new app unable to boot fails here.
+  # Names are `smoke_*` so they never collide with the other job. Nothing
+  # here is committed; the checkout is thrown away.
   generator-smoke-compose:
-    name: Generator smoke test (Provider, API, domain/data, core/custom, new app)
+    name: Generator smoke test (Provider, no route, no UI, new app)
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -323,53 +306,33 @@ jobs:
       - name: Workspace setup
         run: dart tools/workspace_setup/configure.dart --stub-firebase
 
-      # The same order a developer follows: the feature first, then the API
-      # package that wires it (generated after the feature, it implements the
-      # navigator there), then a domain/data pair. Each registers itself in
-      # every existing app_manifest.yaml and runs composer sync.
-      - name: Generate a Provider feature, its API package, a domain and a data package
+      # Each is composed into every existing app; codegen runs once, last.
+      - name: Generate a Provider module, one without screen logic or route, one without UI
         run: |
           set -e
-          dart tools/module_generator/generate.dart 1 smoke_p "" 1 1
-          dart tools/module_generator/generate.dart 6 smoke_p
-          dart tools/module_generator/generate.dart 2 smoke_d
-          dart tools/module_generator/generate.dart 3 smoke_d
-          # The paths no other step renders: a feature with no state
-          # management and no route (`1 x "" 3 3`), a data package whose
-          # domain does not exist, a core package and a custom one.
-          dart tools/module_generator/generate.dart 1 smoke_n "" 3 3
-          dart tools/module_generator/generate.dart 3 smoke_nd
-          dart tools/module_generator/generate.dart 4 smoke_core
-          dart tools/module_generator/generate.dart 5 smoke_custom acme
+          dart tools/module_generator/generate.dart smoke_p --sm provider --route stack --no-build
+          dart tools/module_generator/generate.dart smoke_n --sm none --route none --no-build
+          dart tools/module_generator/generate.dart smoke_d --no-ui --no-build
 
-      # A whole app composing the new modules. Without --modules it composes
-      # nothing with a screen, and its own smoke test fails with C05 by design.
-      # Every platform of a new app is `runner: scaffold`: `composer new`
-      # writes no native folder (its .gitignore `runners` region ignores
-      # them), and the gates below need none. Only the web runner is generated,
-      # after codegen, for the boot at the end of the job.
+      # A whole app composing two of the new modules. `composer new` writes
+      # no native folder (its .gitignore lists the generated platforms), and
+      # the gates below need none. Only the web runner is generated, after
+      # codegen, for the boot at the end of the job.
       - name: Create a new app
         run: dart tools/composer/composer.dart new smoke_app --platforms android,ios,web,linux --modules smoke_p,smoke_d
 
-      # composer new does not run pub get or codegen (its output says so).
-      # The barrel pass is per package and must follow codegen (RULE-75); an
-      # app has no barrel.
-      - name: Resolve, generate code, regenerate barrels
+      - name: Resolve and generate code
         run: |
           set -e
           flutter pub get
+          (cd modules/smoke_p && flutter gen-l10n)
+          (cd modules/smoke_n && flutter gen-l10n)
           dart run build_runner build --workspace
-          for lib in modules/smoke_p/feature/lib modules/smoke_p/api/lib modules/smoke_d/domain/lib modules/smoke_d/data/lib modules/smoke_n/feature/lib modules/smoke_nd/data/lib platform/infra/smoke_core/lib platform/infra/smoke_custom/lib; do
-            dart tools/barrel_generator/generate.dart "$lib"
-          done
 
       # `flutter create` in a temporary directory, then only apps/smoke_app/web/
-      # is copied in (plus the database assets, had it linked core_database).
+      # is copied in (plus the database assets, had it linked platform_infra).
       - name: Generate the new app's web runner
         run: dart tools/composer/composer.dart runners --app smoke_app --platform web
-
-      - name: Composition in sync with manifest
-        run: dart tools/composer/composer.dart verify
 
       - name: Analyze
         run: flutter analyze
@@ -380,16 +343,15 @@ jobs:
       - name: Dependency catalog in sync
         run: dart tools/dependency_sync.dart --check
 
-      # The Provider feature ships a page test and a controller test; the new
-      # app ships a DI smoke test and a profile test. All must pass untouched.
-      # The API, domain and data packages generate no tests, so `flutter test`
-      # would fail there with "Test directory not found" — they are not run.
-      - name: The generated feature's own tests
-        working-directory: modules/smoke_p/feature
+      # The generated modules ship a page test and a controller test; the new
+      # app ships a DI smoke test. All must pass untouched. A module with no
+      # UI generates no test, so `flutter test` is not run there.
+      - name: The generated Provider module's own tests
+        working-directory: modules/smoke_p
         run: flutter test
 
-      - name: The no-state-management feature's own tests
-        working-directory: modules/smoke_n/feature
+      - name: The no-state-management module's own tests
+        working-directory: modules/smoke_n
         run: flutter test
 
       - name: The new app's own tests
@@ -412,7 +374,7 @@ jobs:
           code=$?
           set -e
           echo "$out"
-          if [ "$code" -eq 2 ] && ! grep -Eq "Package: (feature_smoke_p|smoke_p_api|domain_smoke_d|data_smoke_d|feature_smoke_n|data_smoke_nd|core_smoke_core|acme_smoke_custom|smoke_app_app)$" <<<"$out"; then
+          if [ "$code" -eq 2 ] && ! grep -Eq "Package: (smoke_p|smoke_d|smoke_n|smoke_app_app)$" <<<"$out"; then
             echo "::warning::Unused dependencies outside the generated packages (advisory — see the quality job)."
             exit 0
           fi
@@ -444,8 +406,8 @@ jobs:
 
   # RULE-83: a build is not a boot. Every web and Linux target an app declares
   # is generated, built and booted to its first frame, on every PR. One job
-  # per app, from the quality job's `platform_apps` (`composer describe
-  # --ci-matrix pr`), so a new app or platform needs no edit here. The test is
+  # per app, from the quality job's `platform_apps` (`composer matrix pr`),
+  # so a new app or platform needs no edit here. The test is
   # apps/<id>/integration_test/boot_test.dart: it fails while the first frame
   # is deferred (the web blank page) and on any boot error screen. It runs in
   # parallel with `build`. macOS, Windows, iOS and the Android emulator are
@@ -507,7 +469,7 @@ jobs:
       # Exactly what an adopter runs on a fresh clone: codegen, the Firebase
       # stubs, then `composer runners` (the gitignored web and Linux runners,
       # with sqlite3.wasm and drift_worker.js for an app that links
-      # core_database).
+      # platform_infra).
       - name: Set up the workspace (codegen, stubs) and generate the runners
         run: dart tools/workspace_setup/configure.dart --stub-firebase
 

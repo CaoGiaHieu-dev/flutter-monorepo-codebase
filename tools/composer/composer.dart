@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
 import '../unused_checker/output_formatter.dart';
+import 'src/matrix.dart';
 import 'src/new_app.dart';
 import 'src/runners.dart';
 
@@ -18,6 +20,8 @@ import 'src/runners.dart';
 /// directory (`src/runners.dart`), copies only the platform folder into the
 /// app, runs `flutter pub get` there when needed, and applies a fixed patch
 /// set that rewrites no file whose bytes would not change.
+///
+/// `matrix pr|full` prints the rows CI boots (`src/matrix.dart`).
 Future<void> main(List<String> args) async {
   if (args.isEmpty || args.contains('--help') || args.contains('-h')) {
     _printHelp(args.isEmpty ? stderr : stdout);
@@ -68,6 +72,13 @@ Future<void> main(List<String> args) async {
         OutputFormatter.printSuccess('Every generated runner is in place.');
       }
       exit(code);
+    case 'matrix':
+      final kind = args.length == 2 ? args[1] : null;
+      if (kind != 'pr' && kind != 'full') {
+        OutputFormatter.printError('`matrix` needs `pr` or `full`.');
+        exit(64);
+      }
+      stdout.writeln(jsonEncode(ciMatrix(root, full: kind == 'full')));
     default:
       OutputFormatter.printError('Unknown command `${args.first}`.');
       _printHelp(stderr);
@@ -85,5 +96,9 @@ Usage: dart tools/composer/composer.dart <command> [arguments]
             Generate the runner of every platform the app's .gitignore lists
             (`/web/`, `/linux/`, …): flutter create + a fixed patch set.
             --force regenerates existing runners (after a Flutter upgrade).
+  matrix pr|full
+            The rows CI boots, as one line of JSON: `pr` one row per app
+            declaring web or Linux, `full` one per (app, android / ios /
+            windows / macos).
 
 Platforms: ${kPlatformNames.join(', ')}.''');

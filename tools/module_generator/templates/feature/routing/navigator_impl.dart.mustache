@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:injectable/injectable.dart';
-import 'package:{{snakeNameInput}}_api/{{snakeNameInput}}_api.dart';
 
+import '../../api/navigators/{{snakeNameInput}}_navigator.dart';
 import '{{snakeNameInput}}_route_module.dart';
 
-/// This module's side of [{{pascalNameInput}}Navigator] from
-/// `{{snakeNameInput}}_api`: the one place other features' navigation into
-/// `{{moduleName}}` turns into a route.
+/// This module's side of [{{pascalNameInput}}Navigator] in the
+/// public API: the one place other modules' navigation into `{{moduleName}}`
+/// turns into a route.
 @LazySingleton(as: {{pascalNameInput}}Navigator)
 class {{pascalNameInput}}NavigatorImpl implements {{pascalNameInput}}Navigator {
   @override

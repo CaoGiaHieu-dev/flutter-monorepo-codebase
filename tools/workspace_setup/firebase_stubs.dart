@@ -168,27 +168,19 @@ FirebaseStubReport writeFirebaseStubs(String root) {
   return report;
 }
 
-/// Every app under [root] — a directory holding an `app_manifest.yaml` —
-/// sorted by id: the same marker and walk (`tools/shared/workspace.dart`) as
-/// `tools/shared/app_locator.dart`, whose `package:yaml` this file cannot use.
+/// Every app under [root] (`findAppDirs`), sorted by id.
 List<({String id, String dir})> _apps(String root) {
-  final out = <({String id, String dir})>[];
-  final idPattern = RegExp(
-    r'''^app:\s*\n(?:[ \t]+.*\n|[ \t]*#.*\n|\s*\n)*?[ \t]+id:\s*["']?([\w-]+)''',
-    multiLine: true,
-  );
   final rootPath = Directory(root).absolute.path;
-  for (final file in findAppManifests(root)) {
-    final id = idPattern.firstMatch(file.readAsStringSync())?.group(1);
-    if (id == null) continue;
-    final dir = file.parent.absolute.path
-        .substring(rootPath.length)
-        .replaceAll('\\', '/')
-        .replaceFirst(RegExp(r'^/+'), '');
-    out.add((id: id, dir: dir));
-  }
-  out.sort((a, b) => a.id.compareTo(b.id));
-  return out;
+  return [
+    for (final dir in findAppDirs(root))
+      (
+        id: dir.path.replaceAll('\\', '/').split('/').last,
+        dir: dir.absolute.path
+            .substring(rootPath.length)
+            .replaceAll('\\', '/')
+            .replaceFirst(RegExp(r'^/+'), ''),
+      ),
+  ];
 }
 
 /// The flavors whose options [firebaseModule] imports

@@ -28,18 +28,18 @@ void main() {
   TempWorkspace workspace([Map<String, String> more = const {}]) =>
       TempWorkspace.create({
         'pubspec.yaml': 'name: ws\nworkspace:\n  - apps/mobile\n',
-        // A library with generated l10n.
-        'platform/ui/core_ui/pubspec.yaml': 'name: core_ui\n',
-        'platform/ui/core_ui/lib/core_ui.dart': '',
-        'platform/ui/core_ui/l10n.yaml': 'arb-dir: lib/l10n\n',
-        // A module package without l10n.
-        'modules/auth/domain/pubspec.yaml': 'name: domain_auth\n',
-        'modules/auth/domain/lib/domain_auth.dart': '',
+        // A platform package with generated l10n: the one kind with a barrel.
+        'platform/ui/pubspec.yaml': 'name: platform_ui\n',
+        'platform/ui/lib/platform_ui.dart': '',
+        'platform/ui/l10n.yaml': 'arb-dir: lib/l10n\n',
+        // A module: its lib/auth.dart is hand-written, never a barrel.
+        'modules/auth/pubspec.yaml': 'name: auth\n',
+        'modules/auth/lib/auth.dart': '',
         // A package with no lib/ at all gets no barrel.
         'tools/pubspec.yaml': 'name: core_tools\n',
         // An app: a composition root, never given a barrel.
         'apps/mobile/pubspec.yaml': 'name: mobile\n',
-        'apps/mobile/app_manifest.yaml': 'app:\n  id: mobile\n',
+        'apps/mobile/lib/app/app_profile.dart': '',
         'apps/mobile/lib/main.dart': '',
         ...more,
       });
@@ -138,8 +138,7 @@ void main() {
         'dart run build_runner build --workspace',
         // One barrel pass per library package; the app and the package
         // without lib/ are left out. Sorted by path.
-        'dart tools/barrel_generator/generate.dart ./modules/auth/domain/lib',
-        'dart tools/barrel_generator/generate.dart ./platform/ui/core_ui/lib',
+        'dart tools/barrel_generator/generate.dart ./platform/ui/lib',
         // Last: the generated runners, from the repository root.
         'dart tools/composer/composer.dart runners',
       ]);
@@ -189,7 +188,7 @@ void main() {
         };
         expect(dirs['flutter clean'], ws.root);
         expect(dirs['dart run'], ws.root);
-        expect(dirs['flutter gen-l10n'], '${ws.root}/platform/ui/core_ui');
+        expect(dirs['flutter gen-l10n'], '${ws.root}/platform/ui');
       },
       skip: skipWithoutPosixShell(),
     );
@@ -216,7 +215,7 @@ void main() {
 
     test('without any l10n.yaml it says so and skips gen-l10n', () async {
       final ws = workspace();
-      File('${ws.root}/platform/ui/core_ui/l10n.yaml').deleteSync();
+      File('${ws.root}/platform/ui/l10n.yaml').deleteSync();
       final bin = FakeBin.create({'flutter': logOnly, 'dart': logOnly});
 
       final run0 = await run(ws, bin);
@@ -245,7 +244,7 @@ void main() {
         ];
         expect(dirs, [
           '${ws.root}/modules/auth/feature',
-          '${ws.root}/platform/ui/core_ui',
+          '${ws.root}/platform/ui',
         ]);
       },
       skip: skipWithoutPosixShell(),

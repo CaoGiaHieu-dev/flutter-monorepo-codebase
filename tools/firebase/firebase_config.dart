@@ -26,7 +26,7 @@ Generates one app's per-flavor Firebase configuration with the FlutterFire CLI:
   <app>/android/app/src/<flavor>/google-services.json
 
 Options:
-  --app <id>   The app to configure (its app_manifest.yaml `app.id`). Required
+  --app <id>   The app to configure (its folder under apps/). Required
                when the workspace holds more than one app.
   -h, --help   Show this help.
 

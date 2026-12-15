@@ -2,7 +2,7 @@ import 'dart:io';
 
 /// Directories a workspace discovery walk never descends into — the one
 /// skip set shared by every tool that looks for packages (`pubspec.yaml`),
-/// apps (`app_manifest.yaml`) or per-package output (`coverage/lcov.info`).
+/// apps (`lib/app/app_profile.dart`) or per-package output (`coverage/lcov.info`).
 ///
 /// Build output, dependency caches and the platform runner folders of an
 /// app (`android/`, `ios/`, …), which hold no workspace package but can
@@ -59,9 +59,16 @@ List<File> findWorkspaceFiles(String root, String fileName) {
 List<File> findPubspecs(String root) =>
     findWorkspaceFiles(root, 'pubspec.yaml');
 
-/// Every `app_manifest.yaml` under [root] — one per app.
-List<File> findAppManifests(String root) =>
-    findWorkspaceFiles(root, 'app_manifest.yaml');
+/// The directory of every app under [root]: `apps/<id>/`, holding its
+/// profile at `lib/app/app_profile.dart`. Sorted by path.
+List<Directory> findAppDirs(String root) {
+  final apps = Directory('$root/apps');
+  if (!apps.existsSync()) return const [];
+  return [
+    for (final dir in apps.listSync().whereType<Directory>())
+      if (File('${dir.path}/lib/app/app_profile.dart').existsSync()) dir,
+  ]..sort((a, b) => a.path.compareTo(b.path));
+}
 
 String _basename(String path) {
   final parts = path.replaceAll('\\', '/').split('/')

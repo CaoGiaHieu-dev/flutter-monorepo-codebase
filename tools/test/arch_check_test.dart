@@ -1637,8 +1637,8 @@ void main() {
         'modules/notes/pubspec.yaml': pubspec(
           'notes',
           deps: [
-            'bloc_state_management',
-            'domain_core',
+            'platform_ui',
+            'platform_core',
             'freezed_annotation',
             'injectable',
           ],
@@ -1652,8 +1652,8 @@ void main() {
         'modules/notes/pubspec.yaml': pubspec(
           'notes',
           deps: [
-            'bloc_state_management',
-            'domain_core',
+            'platform_ui',
+            'platform_core',
             'freezed_annotation',
             'injectable',
           ],

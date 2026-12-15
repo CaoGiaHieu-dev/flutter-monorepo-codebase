@@ -12,7 +12,6 @@ import 'support/tool_harness.dart';
 /// writes. Exercised through the library: the flag itself runs the whole
 /// setup (`flutter clean`, codegen) first, which a temp workspace cannot.
 void main() {
-  const manifest = 'app:\n  id: mobile\n';
   const module = '''
 import 'firebase_options_dev.dart' as dev;
 import 'firebase_options_prod.dart' as prod;
@@ -50,7 +49,7 @@ android {
 
   test('stubs every flavor the module imports and every Gradle flavor', () {
     final ws = TempWorkspace.create({
-      'apps/mobile/app_manifest.yaml': manifest,
+      'apps/mobile/lib/app/app_profile.dart': '',
       'apps/mobile/lib/firebase/firebase_module.dart': module,
       'apps/mobile/android/app/build.gradle.kts': gradle,
     });
@@ -90,7 +89,7 @@ android {
 
   test('never overwrites a real file', () {
     final ws = TempWorkspace.create({
-      'apps/mobile/app_manifest.yaml': manifest,
+      'apps/mobile/lib/app/app_profile.dart': '',
       'apps/mobile/lib/firebase/firebase_module.dart': module,
       'apps/mobile/lib/firebase/firebase_options_prod.dart': '// real\n',
       'apps/mobile/android/app/build.gradle.kts': gradle,
@@ -115,9 +114,9 @@ android {
 
   test('an app without Firebase or Android gets nothing', () {
     final ws = TempWorkspace.create({
-      'apps/admin/app_manifest.yaml': 'app:\n  id: admin\n',
+      'apps/admin/lib/app/app_profile.dart': '',
       'apps/admin/lib/main.dart': '',
-      'apps/tv/app_manifest.yaml': 'app:\n  id: tv\n',
+      'apps/tv/lib/app/app_profile.dart': '',
       'apps/tv/android/app/build.gradle.kts':
           'android { defaultConfig { applicationId = "com.example.tv" } }',
     });
@@ -146,7 +145,7 @@ android {
     expect(androidFlavorSuffixes('android { }'), isEmpty);
 
     final ws = TempWorkspace.create({
-      'apps/solo/app_manifest.yaml': 'app:\n  id: solo\n',
+      'apps/solo/lib/app/app_profile.dart': '',
       'apps/solo/android/app/build.gradle':
           'apply plugin: "com.google.gms.google-services"\n'
           'android { defaultConfig { applicationId "com.example.solo" } }\n',
@@ -156,19 +155,16 @@ android {
     ]);
   });
 
-  test('the app id is read from app: id: past comments and other keys', () {
+  test('a folder under apps/ is an app only with lib/app/app_profile.dart', () {
     final ws = TempWorkspace.create({
-      'apps/x/app_manifest.yaml':
-          '# comment\napp:\n  # the id\n  name: Phone\n  id: phone\n'
-          'modules:\n  - { id: not_this }\n',
-      'apps/x/lib/firebase/firebase_module.dart': module,
+      'apps/phone/lib/app/app_profile.dart': '',
+      'apps/phone/lib/firebase/firebase_module.dart': module,
+      'apps/notes/lib/firebase/firebase_module.dart': module,
     });
-    expect(writeFirebaseStubs(ws.root).written, hasLength(3));
-    final bare = TempWorkspace.create({
-      'apps/x/app_manifest.yaml': 'modules:\n  - { id: not_an_app }\n',
-      'apps/x/lib/firebase/firebase_module.dart': module,
-    });
-    expect(writeFirebaseStubs(bare.root).written, isEmpty);
+    expect(writeFirebaseStubs(ws.root).written, [
+      for (final flavor in ['dev', 'prod', 'staging'])
+        'apps/phone/lib/firebase/firebase_options_$flavor.dart',
+    ]);
   });
 
   // configure.dart is what runs `pub get` on a fresh clone, so it must

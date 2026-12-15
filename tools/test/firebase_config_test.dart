@@ -59,12 +59,10 @@ void main() {
     });
     tearDownAll(() => tool.dispose());
 
-    const manifest = 'app:\n  id: mobile\n';
-
     TempWorkspace single({Map<String, String> more = const {}}) =>
         TempWorkspace.create({
           'pubspec.yaml': 'name: ws\nworkspace:\n  - apps/mobile\n',
-          'apps/mobile/app_manifest.yaml': manifest,
+          'apps/mobile/lib/app/app_profile.dart': '',
           ...more,
         });
 
@@ -100,7 +98,7 @@ void main() {
 
     test('outside a repository root exits 1', () async {
       final ws = TempWorkspace.create({
-        'apps/mobile/app_manifest.yaml': manifest,
+        'apps/mobile/lib/app/app_profile.dart': '',
       });
 
       final run0 = await run(ws);
@@ -120,7 +118,7 @@ void main() {
 
     test('several apps without --app exit 64 and list them', () async {
       final ws = single(
-        more: {'apps/admin/app_manifest.yaml': 'app:\n  id: admin\n'},
+        more: {'apps/admin/lib/app/app_profile.dart': ''},
       );
 
       final run0 = await run(ws);

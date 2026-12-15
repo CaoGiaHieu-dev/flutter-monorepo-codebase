@@ -34,7 +34,7 @@ dev_dependencies:
   TempWorkspace ready({Map<String, String> more = const {}}) =>
       TempWorkspace.create({
         'pubspec.yaml': 'name: ws\nworkspace:\n  - apps/mobile\n',
-        'apps/mobile/app_manifest.yaml': 'app:\n  id: mobile\n',
+        'apps/mobile/lib/app/app_profile.dart': '',
         'apps/mobile/pubspec.yaml': pubspecWithGenerators,
         'apps/mobile/android/app/src/main/res/launcher.txt': 'old android icon',
         'apps/mobile/ios/Runner/icon.txt': 'old ios icon',
@@ -100,7 +100,7 @@ dev_dependencies:
 
     test('several apps without --app exit 64', () async {
       final ws = ready(
-        more: {'apps/admin/app_manifest.yaml': 'app:\n  id: admin\n'},
+        more: {'apps/admin/lib/app/app_profile.dart': ''},
       );
 
       final run0 = await run(ws);
@@ -123,7 +123,7 @@ dev_dependencies:
     test('an app without android/ and ios/ exits 1 naming both', () async {
       final ws = TempWorkspace.create({
         'pubspec.yaml': 'name: ws\n',
-        'apps/mobile/app_manifest.yaml': 'app:\n  id: mobile\n',
+        'apps/mobile/lib/app/app_profile.dart': '',
         'apps/mobile/pubspec.yaml': pubspecWithGenerators,
         'icons_launcher-dev.yaml': 'icons_launcher: {}\n',
       });
@@ -235,7 +235,7 @@ dev_dependencies:
       () async {
         final ws = ready(
           more: {
-            'apps/admin/app_manifest.yaml': 'app:\n  id: admin\n',
+            'apps/admin/lib/app/app_profile.dart': '',
             'apps/admin/pubspec.yaml': pubspecWithGenerators,
             'apps/admin/android/.keep': '',
             'apps/admin/ios/.keep': '',

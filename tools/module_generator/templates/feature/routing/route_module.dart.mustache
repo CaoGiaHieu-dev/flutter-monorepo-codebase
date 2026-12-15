@@ -1,8 +1,8 @@
 {{#isProvider}}
-import 'package:core_common/core_common.dart';
+import 'package:platform_core/platform_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider_state_management/provider_state_management.dart';
+import 'package:platform_ui/platform_ui.dart';
 
 import '../pages/{{snakeNameInput}}_page.dart';
 import '../provider/{{snakeNameInput}}_provider.dart';
@@ -25,8 +25,8 @@ class {{pascalNameInput}}Route extends GoRouteDataCustom
 }
 {{/isProvider}}
 {{#isBloc}}
-import 'package:bloc_state_management/bloc_state_management.dart';
-import 'package:core_common/core_common.dart';
+import 'package:platform_ui/platform_ui.dart';
+import 'package:platform_core/platform_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,7 +52,7 @@ class {{pascalNameInput}}Route extends GoRouteDataCustom
 }
 {{/isBloc}}
 {{#isNone}}
-import 'package:core_common/core_common.dart';
+import 'package:platform_core/platform_core.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
